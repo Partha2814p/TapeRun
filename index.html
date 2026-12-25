@@ -1,0 +1,1899 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" type="image/png" href="assets/logo.png" />
+<link rel="apple-touch-icon" href="assets/logo.png" />
+<title>TapeRun — Endless Runner</title>
+<script src="assets/three.min.js"></script>
+<style>
+  :root{
+    --bg:#050a12; --panel:#0a1622; --panel2:#0d1e30; --line:#1e3a52;
+    --cyan:#22d3ee; --teal:#2dd4bf; --gold:#f5b301; --gold2:#ffd84d;
+    --text:#eaf6ff; --muted:#9db8cc; --danger:#ff4d5e;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;height:100dvh;}
+  button{min-height:48px;cursor:pointer;font-family:inherit;}
+  a{color:var(--cyan);}
+  /* ---------- top bar ---------- */
+  header{position:relative;flex:none;z-index:40;display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(5,12,20,.96);border-bottom:1px solid var(--line);}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:900;letter-spacing:.06em;font-size:20px;white-space:nowrap;}
+  .brand img{width:38px;height:38px;border-radius:8px;border:1px solid rgba(34,211,238,.55);object-fit:cover;background:#020617;flex:none;}
+  .heroLogo{display:block;width:min(400px,84vw);height:auto;margin:2px auto 6px;border-radius:20px;box-shadow:0 12px 38px rgba(245,179,1,.28),0 4px 18px rgba(0,0,0,.8);}
+  .overLogo{display:block;width:168px;height:auto;margin:0 auto 14px;border-radius:14px;box-shadow:0 8px 24px rgba(245,179,1,.22);}
+  .brand b{color:var(--gold);}
+  header nav{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+  header nav a{display:inline-flex;align-items:center;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap;}
+  header nav a:hover{border-color:var(--cyan);color:var(--cyan);}
+  header nav a.builder{color:var(--gold2);border-color:#5a4300;}
+  /* ---------- stage ---------- */
+  #stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;}
+  #gameWrap{position:relative;flex:1;min-height:0;background:#06101d;}
+  #gameWrap canvas{display:block;width:100%;height:100%;touch-action:none;}
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:0;left:0;right:0;z-index:10;display:none;padding:10px 12px;pointer-events:none;}
+  #hud.on{display:flex;gap:10px;align-items:flex-start;}
+  .hudPlate{background:rgba(4,12,20,.78);border:1px solid var(--line);border-radius:10px;padding:7px 12px;min-width:92px;box-shadow:0 4px 18px rgba(0,0,0,.35);}
+  .hudPlate .lab{font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:800;}
+  .hudPlate .val{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1;}
+  .hudPlate .val.gold{color:var(--gold2);}
+  #hudRight{margin-left:auto;display:flex;gap:8px;pointer-events:auto;}
+  #pauseBtn,#musicBtn{min-height:48px;min-width:48px;border-radius:10px;border:1px solid var(--line);background:rgba(4,12,20,.85);color:var(--text);font-size:18px;font-weight:900;}
+  #musicBtn.off{color:var(--muted);border-color:var(--danger);text-decoration:line-through;}
+  #musicBtn2{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:13px 18px;font-size:15px;font-weight:900;min-height:54px;}
+  #musicBtn2.off{color:var(--muted);border-color:var(--danger);}
+  #coinHud{display:flex;align-items:center;gap:8px;}
+  #coinHud img{width:26px;height:26px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;background:#000;box-shadow:0 0 10px rgba(245,179,1,.75),0 0 22px rgba(245,179,1,.3);}
+  /* ---------- atmosphere overlays — only a whisper of vignette and a faint
+     low haze; they must never wash the world dark ---------- */
+  #cineVignette{position:absolute;inset:0;z-index:8;pointer-events:none;background:radial-gradient(ellipse 112% 92% at 50% 42%,rgba(0,0,0,0) 62%,rgba(0,0,0,.08) 86%,rgba(0,0,0,.20) 100%),linear-gradient(180deg,rgba(0,0,0,.08) 0%,rgba(0,0,0,0) 14%,rgba(0,0,0,0) 82%,rgba(0,0,0,.14) 100%);}
+  #cineFog{position:absolute;left:0;right:0;bottom:0;height:30%;z-index:7;pointer-events:none;background:linear-gradient(180deg,rgba(190,220,245,0),rgba(190,220,245,.07) 70%,rgba(170,205,235,.13));}
+  /* ---------- touch controls ---------- */
+  #touch{position:absolute;left:0;right:0;bottom:0;z-index:10;display:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:10px;justify-content:space-between;pointer-events:none;}
+  #touch.on{display:flex;}
+  #touch .grp{display:flex;gap:10px;pointer-events:auto;}
+  .tbtn{width:62px;height:62px;border-radius:50%;border:2px solid rgba(125,211,252,.55);background:rgba(6,20,32,.78);color:#fff;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+  .tbtn:active{background:rgba(34,211,238,.4);transform:scale(.94);}
+  .tbtn small{font-size:9px;letter-spacing:.08em;}
+  .tbtn.col{flex-direction:column;gap:0;line-height:1;}
+  /* ---------- overlays / screens ---------- */
+  .screen{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;overflow-y:auto;background:linear-gradient(180deg,rgba(3,8,14,.42),rgba(3,8,14,.88) 55%);}
+  .screen.on{display:flex;}
+  .screenInner{width:min(1060px,100%);margin:0 auto;padding:18px 14px 26px;width:100%;}
+  h1.logo{margin:10px 0 0;text-align:center;font-size:clamp(44px,9vw,76px);font-weight:900;letter-spacing:.02em;line-height:1.04;color:#fff;text-shadow:0 4px 0 #7a5200,0 10px 34px rgba(245,179,1,.35);}
+  h1.logo span{color:var(--gold);}
+  .tagline{text-align:center;color:var(--muted);margin:8px auto 4px;font-size:15px;max-width:560px;line-height:1.45;}
+  .tagline b{color:var(--teal);}
+  .ctaRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0 6px;}
+  .btn{border:0;border-radius:12px;padding:13px 26px;font-size:17px;font-weight:900;letter-spacing:.03em;min-height:54px;}
+  .btnPlay{background:var(--gold);color:#231a00;box-shadow:0 6px 0 #8a6200,0 14px 30px rgba(245,179,1,.3);}
+  .btnPlay:active{transform:translateY(3px);box-shadow:0 3px 0 #8a6200;}
+  .btnGhost{background:var(--panel2);color:var(--text);border:1px solid var(--line);}
+  h2.sec{margin:22px 0 4px;font-size:19px;letter-spacing:.02em;display:flex;align-items:center;gap:10px;}
+  h2.sec .free{font-size:11px;background:#052e22;color:#4ade80;border:1px solid #16a34a;padding:3px 9px;border-radius:20px;letter-spacing:.1em;}
+  .secSub{color:var(--muted);font-size:13.5px;margin:0 0 12px;}
+  #charGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;}
+  .charCard{border:2px solid var(--line);background:var(--panel);border-radius:14px;padding:8px 8px 10px;text-align:center;color:var(--text);min-height:0;height:auto;}
+  .charCard img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;display:block;background:#000;}
+  .charCard .nm{font-weight:900;font-size:15px;margin-top:7px;line-height:1.15;}
+  .charCard .rl{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.3;min-height:28px;}
+  .charCard.sel{border-color:var(--gold);background:#241c04;box-shadow:0 0 0 2px rgba(245,179,1,.35),0 10px 24px rgba(0,0,0,.5);}
+  .charCard.sel .nm{color:var(--gold2);}
+  #selInfo{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:14px;align-items:center;}
+  #selInfo img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:2px solid var(--gold);}
+  #selInfo .t1{font-size:18px;font-weight:900;}
+  #selInfo .t2{color:var(--muted);font-size:13.5px;line-height:1.45;margin-top:2px;}
+  .howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px;}
+  .howto div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:13.5px;line-height:1.5;color:var(--muted);}
+  .howto b{color:var(--text);display:block;font-size:14px;margin-bottom:2px;}
+  .linksRow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:20px;}
+  .linksRow a{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--text);text-decoration:none;font-weight:800;font-size:13.5px;}
+  .linksRow a:hover{border-color:var(--cyan);color:var(--cyan);}
+  footer{padding:14px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7;}
+  footer a{font-weight:800;text-decoration:none;}
+  /* ---------- zone toast & turn warning ---------- */
+  #zoneToast{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:11;pointer-events:none;background:rgba(4,12,20,.85);border:1px solid var(--cyan);color:#fff;border-radius:10px;padding:8px 20px 9px;font-weight:900;letter-spacing:.18em;font-size:16px;opacity:0;transition:opacity 1.1s ease;text-align:center;white-space:nowrap;box-shadow:0 6px 22px rgba(0,0,0,.45);}
+  #zoneToast.on{opacity:1;}
+  #zoneToast small{display:block;letter-spacing:.32em;font-size:10px;color:var(--cyan);font-weight:800;margin-bottom:2px;}
+  #turnWarn{position:absolute;top:21%;left:50%;transform:translateX(-50%) scale(.94);z-index:12;pointer-events:none;opacity:0;transition:opacity .16s ease,transform .16s ease;text-align:center;}
+  #turnWarn.on{opacity:1;transform:translateX(-50%) scale(1);}
+  #turnWarn .arr{font-size:88px;line-height:1;color:var(--gold2);text-shadow:0 0 26px rgba(245,179,1,.85),0 4px 0 rgba(0,0,0,.45);animation:turnPulse .45s ease-in-out infinite alternate;}
+  #turnWarn .txt{font-size:23px;font-weight:900;letter-spacing:.14em;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.85);margin-top:2px;}
+  #turnWarn .sub{font-size:13px;font-weight:800;letter-spacing:.06em;color:var(--gold2);text-shadow:0 2px 8px rgba(0,0,0,.85);margin-top:4px;}
+  @keyframes turnPulse{from{transform:scale(1);}to{transform:scale(1.14);}}
+  @media (prefers-reduced-motion: reduce){#turnWarn .arr{animation:none;}}
+  /* game over */
+  #overScreen{align-items:center;justify-content:center;text-align:center;}
+  #overScreen .screenInner{width:min(480px,100%);}
+  .overCard{background:rgba(8,20,32,.92);border:1px solid var(--line);border-radius:18px;padding:24px 20px;}
+  .overCard h2{margin:0;font-size:36px;font-weight:900;color:#fff;}
+  .overCard h2 span{color:var(--danger);}
+  .statRow{display:flex;gap:10px;margin:16px 0;}
+  .statRow .st{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 6px;}
+  .statRow .st .l{font-size:10px;letter-spacing:.13em;color:var(--muted);font-weight:800;}
+  .statRow .st .v{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;}
+  #newBest{display:none;color:var(--gold2);font-weight:900;letter-spacing:.08em;font-size:13px;}
+  /* paused */
+  #pauseScreen{align-items:center;justify-content:center;text-align:center;}
+  #errBox{position:absolute;left:10px;right:10px;top:10px;z-index:99;display:none;background:#3b0a12;border:1px solid var(--danger);color:#ffd7db;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;white-space:pre-wrap;}
+  @media (max-width:560px){
+    .brand{font-size:17px;} header nav a{font-size:12px;padding:6px 8px;}
+    #charGrid{grid-template-columns:repeat(3,1fr);gap:8px;}
+    .charCard .rl{display:none;} .charCard .nm{font-size:13px;}
+    .hudPlate{min-width:76px;padding:6px 9px;} .hudPlate .val{font-size:18px;}
+    .tbtn{width:58px;height:58px;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="assets/logo.png" alt="TapeRun logo" />TAPE<b>RUN</b></div>
+  <nav>
+    <a href="https://x.com/TapeOutWorld" target="_blank" rel="noopener">𝕏&nbsp; TapeOutWorld</a>
+    <a class="builder" href="https://x.com/maybe_partha" target="_blank" rel="noopener">Game Builder: @maybe_partha</a>
+  </nav>
+</header>
+
+<div id="stage">
+  <div id="gameWrap">
+    <div id="errBox" role="alert"></div>
+    <div id="cineFog"></div>
+    <div id="cineVignette"></div>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hudPlate"><div class="lab">SCORE</div><div class="val" id="hudScore">0</div></div>
+      <div class="hudPlate"><div class="lab">$BEM COIN</div><div class="val gold" id="coinHud"><img src="assets/coin.jpg" alt="$BEM COIN — gold maze T on black" /><span id="hudCoins">0</span></div></div>
+      <div class="hudPlate"><div class="lab">BEST</div><div class="val" id="hudBest">0</div></div>
+      <div id="hudRight"><button id="musicBtn" aria-label="Toggle music">♪</button><button id="pauseBtn" aria-label="Pause game">❚❚</button></div>
+    </div>
+
+    <!-- zone announcement -->
+    <div id="zoneToast"><small>NOW ENTERING</small><span id="zoneName">ANCIENT TEMPLE</span></div>
+
+    <!-- turn warning -->
+    <div id="turnWarn"><div class="arr" id="turnArrow">◀</div><div class="txt" id="turnText">TURN LEFT!</div><div class="sub">Swipe or press the arrow key to turn</div></div>
+
+    <!-- touch controls -->
+    <div id="touch">
+      <div class="grp">
+        <button class="tbtn" id="btnLeft" aria-label="Move left">◀</button>
+        <button class="tbtn" id="btnRight" aria-label="Move right">▶</button>
+      </div>
+      <div class="grp">
+        <button class="tbtn col" id="btnSlide" aria-label="Slide">▼<small>SLIDE</small></button>
+        <button class="tbtn col" id="btnJump" aria-label="Jump">▲<small>JUMP</small></button>
+      </div>
+    </div>
+
+    <!-- CHARACTER SELECT / START -->
+    <div class="screen on" id="selectScreen">
+      <div class="screenInner">
+        <img class="heroLogo" src="assets/logo.png" alt="TapeRun — running character in front of the TapeOut bowtie mark" />
+        <h1 class="logo" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;">TapeRun</h1>
+        <p class="tagline">Sprint the <b>TapeOut worlds</b> — ancient temple, neon city, sky islands, snow, desert and the moon base — dodge firewalls &amp; data blocks, slide under laser gates, collect round gold <b>$BEM COIN</b>s, and take the <b>left / right turns</b> when the gold arrow flashes. Miss a turn and the run ends!</p>
+        <div class="ctaRow">
+          <button class="btn btnPlay" id="startBtn">▶&nbsp; START RUN</button>
+          <button id="musicBtn2" aria-label="Toggle music">♪ MUSIC: ON</button>
+        </div>
+        <p class="tagline" style="margin-top:2px;">Neon cyberpunk music kicks in the moment you press START — tap ♪ any time to mute it. Sound effects stay on, mixed under the music.</p>
+
+        <h2 class="sec">Choose your runner <span class="free">ALL FREE</span></h2>
+        <p class="secSub">All 15 TapeOutWorld affiliate characters are unlocked — pick anyone and run. Every card shows the character's own front view from their character sheet — the full detailed front portrait, exactly as drawn: realistic face, detailed hair, and clothing with fabric texture, seams and shading at full resolution. In the run, every runner is the same character's own sheet artwork from behind — full body head to feet, the glowing TapeOut bowtie on their back — running with a natural stride: legs swing and bend at the knee, arms pump against them, body leans and bobs, with tucked-leg jumps and low slides.</p>
+        <div id="charGrid"></div>
+        <div id="selInfo">
+          <img id="selImg" src="assets/blonskr-front.jpg" alt="Selected character portrait" />
+          <div><div class="t1" id="selName">Blonskr</div><div class="t2" id="selDesc"></div></div>
+        </div>
+
+        <h2 class="sec">How to play</h2>
+        <div class="howto">
+          <div><b>◀ ▶ Switch lane</b>Swipe left / right, tap the on-screen arrows, or use ← → / A D keys.</div>
+          <div><b>▲ Jump</b>Swipe up, tap JUMP, or press ↑ / W / Space — leap the low firewall barriers.</div>
+          <div><b>▼ Slide</b>Swipe down, tap SLIDE, or press ↓ / S — slide under the high laser gates.</div>
+          <div><b>⬢ Stack $BEM COIN</b>Run through the spinning $BEM COINs — black coins with the glowing gold maze T — for +50 each. Tall data blocks fill a whole lane — dodge them! Speed keeps rising.</div>
+          <div><b>◀ ▶ Take the turns</b>The road bends left and right like Temple Run. When the big gold arrow flashes, swipe or press that arrow key before the junction — miss it and you run off the track!</div>
+          <div><b>◈ 9 realistic worlds</b>Real places, not flat colours: a mossy stone temple bridge, a rain-wet neon city with puddles mirroring the signs, a glowing tunnel, jungle ruins with waterfalls, floating sky islands, a snowy castle track, a desert temple, neon city nights and a moon base — photoreal vistas all around you, bump-textured stone, brick, metal, wood, leaves, snow and sand, detailed buildings, trees, rocks and water under bright colourful skies — a real sun, soft fog, dust and rain hanging in the air, real light and shadow, wet reflections on the track. Worlds change the way a real journey does: as you run toward the border the light, sky and fog slowly shift, the new land's buildings and trees appear ahead of you while the old land falls behind, and the ground, panorama and trackside blend across — no cut, no veil, no flash. The run cycles: Ancient Temple → TapeOut City → Neon Tunnel → Jungle Ruins → Sky Islands → Snow Track → Desert Temple → Neon City Nights → Moon Base, then back again.</div>
+        </div>
+
+        <div class="linksRow">
+          <a href="https://x.com/TapeOutWorld" target="_blank" rel="noopener">𝕏&nbsp; TapeOutWorld</a>
+          <a href="https://x.com/maybe_partha" target="_blank" rel="noopener">Game Builder: @maybe_partha</a>
+        </div>
+        <footer>
+          TapeRun — a fan-made runner for the <a href="https://x.com/TapeOutWorld" target="_blank" rel="noopener">TapeOutWorld</a> crew.<br />
+          Game Builder: <a href="https://x.com/maybe_partha" target="_blank" rel="noopener">@maybe_partha</a> · Play free in your browser, no sign-up.
+        </footer>
+      </div>
+    </div>
+
+    <!-- PAUSED -->
+    <div class="screen" id="pauseScreen">
+      <div class="screenInner" style="width:min(420px,100%);text-align:center;">
+        <div class="overCard">
+          <h2>Paused</h2>
+          <p style="color:var(--muted);">Take a breath — the chain waits for no one else.</p>
+          <div class="ctaRow">
+            <button class="btn btnPlay" id="resumeBtn">▶&nbsp; RESUME</button>
+            <button class="btn btnGhost" id="quitBtn">Change runner</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER -->
+    <div class="screen" id="overScreen">
+      <div class="screenInner">
+        <div class="overCard">
+          <img class="overLogo" src="assets/logo.png" alt="TapeRun logo" />
+          <h2>RUN <span>ENDED</span></h2>
+          <p style="color:var(--muted);margin:6px 0 0;" id="overWho">Your runner hit an obstacle.</p>
+          <div id="newBest">★ NEW BEST! ★</div>
+          <div class="statRow">
+            <div class="st"><div class="l">SCORE</div><div class="v" id="finalScore">0</div></div>
+            <div class="st"><div class="l">$BEM COIN</div><div class="v" style="color:var(--gold2);" id="finalCoins">0</div></div>
+            <div class="st"><div class="l">BEST</div><div class="v" id="finalBest">0</div></div>
+          </div>
+          <div class="ctaRow" style="margin-bottom:2px;">
+            <button class="btn btnPlay" id="againBtn">↻&nbsp; PLAY AGAIN</button>
+            <button class="btn btnGhost" id="changeBtn">Change runner</button>
+          </div>
+          <div class="linksRow">
+            <a href="https://x.com/TapeOutWorld" target="_blank" rel="noopener">𝕏&nbsp; TapeOutWorld</a>
+            <a href="https://x.com/maybe_partha" target="_blank" rel="noopener">Game Builder: @maybe_partha</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var errBox=document.getElementById('errBox');
+window.onerror=function(msg,src,line){ errBox.style.display='block'; errBox.textContent='Something hiccuped: '+msg+' — try tapping START RUN again.'; return false; };
+
+/* ================= CHARACTERS ================= */
+/* bp = puppet joints on the BACK-view artwork (fractions of the image):
+   shY shoulder line · aL/aR arm boxes · aBot arm bottom · apL/apR shoulder pivots
+   hipY hip pivot · legTop where the legs start · kneeY knee pivot · lL/lR leg boxes */
+var CHARS=[
+ {id:'blonskr',name:'Blonskr', img:'assets/blonskr-front.jpg', back:'assets/blonskr-back.png', role:'Main character · Flame Node', desc:'Blue tape-hair speedster — navy hoodie with the white TapeOut bowtie on his back, orange straps, black cargo pants and glowing sneakers. The face of TapeRun.', bp:{shY:.17,aL:[.00,.21],aR:[.79,1.0],aBot:.54,apL:[.135,.185],apR:[.865,.185],hipY:.44,legTop:.455,kneeY:.715,lL:[.09,.495],lR:[.505,.91]}},
+ {id:'ryan',   name:'Ryan',    img:'assets/ryan-front.jpg',    back:'assets/ryan-back.png',    role:'Main character · Dragon Protocol', desc:'Flame-maned dragon lord — gold-embroidered red & black robe with the golden dragon down his back, red sash and flame hair streaming behind him.', bp:{shY:.20,aL:[.02,.25],aR:[.75,.98],aBot:.51,apL:[.155,.215],apR:[.845,.215],hipY:.70,legTop:.72,kneeY:.865,lL:[.24,.485],lR:[.515,.76]}},
+ {id:'william',name:'William', img:'assets/william-front.jpg', back:'assets/william-back.png', role:'Bitcoin Cat', desc:'Cat-eared ribbon runner — teal & white tape ribbons streaming behind him, navy hoodie with the white bowtie on his back.', bp:{shY:.185,aL:[.01,.23],aR:[.77,.99],aBot:.56,apL:[.14,.20],apR:[.86,.20],hipY:.45,legTop:.465,kneeY:.72,lL:[.07,.495],lR:[.505,.93]}},
+ {id:'benson', name:'Benson',  img:'assets/benson-front.jpg',  back:'assets/benson-back.png',  role:'Lightning Sage', desc:'Storm sage of the chain — crackling blue lightning halo with hanging talismans, and a teal cape with the glowing blue bowtie down his back.', bp:{shY:.25,aL:[.02,.21],aR:[.79,.98],aBot:.545,apL:[.125,.265],apR:[.875,.265],hipY:.665,legTop:.685,kneeY:.85,lL:[.15,.495],lR:[.505,.85]}},
+ {id:'pony',   name:'Pony',    img:'assets/pony-front.jpg',    back:'assets/pony-back.png',    role:'Storm Rider', desc:'White-maned thunder rider — long white ponytail and a white & deep-blue storm cloak with the bowtie on his back, lightning crackling as he runs.', bp:{shY:.215,aL:[.03,.21],aR:[.79,.97],aBot:.53,apL:[.13,.23],apR:[.87,.23],hipY:.65,legTop:.67,kneeY:.845,lL:[.16,.495],lR:[.505,.84]}},
+ {id:'joooooo',name:'Joooooo', img:'assets/joooooo-front.jpg', back:'assets/joooooo-back.png', role:'Crystal Knight', desc:'Purple & white knight with gold trim — long coat tails flying behind him and the amber bowtie glowing on his back.', bp:{shY:.205,aL:[.02,.23],aR:[.77,.98],aBot:.53,apL:[.14,.22],apR:[.86,.22],hipY:.685,legTop:.705,kneeY:.855,lL:[.19,.495],lR:[.505,.81]}},
+ {id:'chicken',name:'Chicken', img:'assets/chicken-front.jpg', back:'assets/chicken-back.png', role:'Ember Forger', desc:'Forge runner in rust-red — silver blade-feather crest, white fur collar, tattered ember coat and his hanging lantern swinging as he runs.', bp:{shY:.265,aL:[.04,.23],aR:[.77,.96],aBot:.605,apL:[.15,.28],apR:[.85,.28],hipY:.765,legTop:.785,kneeY:.895,lL:[.20,.495],lR:[.505,.80]}},
+ {id:'xerexx', name:'Xerexx',  img:'assets/xerexx-front.jpg',  back:'assets/xerexx-back.png',  role:'Night Operator', desc:'Stealth operator in all black — metallic tape hair and the ice-blue bowtie glowing on his back as he sprints.', bp:{shY:.20,aL:[.02,.21],aR:[.79,.98],aBot:.56,apL:[.13,.215],apR:[.87,.215],hipY:.465,legTop:.48,kneeY:.735,lL:[.09,.495],lR:[.505,.91]}},
+ {id:'zexo',   name:'Zexo',    img:'assets/zexo-front.jpg',    back:'assets/zexo-back.png',    role:'Golden Oracle', desc:'Golden-ribbon oracle — flowing gold tape hair, purple & white robe with chains and jade ornaments trailing behind him.', bp:{shY:.245,aL:[.03,.23],aR:[.77,.97],aBot:.57,apL:[.14,.26],apR:[.86,.26],hipY:.69,legTop:.71,kneeY:.86,lL:[.17,.495],lR:[.505,.83]}},
+ {id:'rana',   name:'Rana',    img:'assets/rana-front.jpg',    back:'assets/rana-back.png',    role:'Tech Runner', desc:'White & ice-blue tech runner — spiked white hair, glowing cyan visor, white armoured jacket with the glowing blue TapeOut bowtie on his back, black cargo pants and light-up sneakers.', bp:{shY:.19,aL:[.00,.21],aR:[.79,1.0],aBot:.51,apL:[.135,.205],apR:[.865,.205],hipY:.44,legTop:.455,kneeY:.71,lL:[.06,.495],lR:[.505,.94]}},
+ {id:'prince', name:'Prince',  img:'assets/prince-front.jpg',  back:'assets/prince-back.png',  role:'Tech Runner', desc:'Black & green tech runner — black spiked hair and shades, black tech jacket with the glowing green TapeOut bowtie on his back, green straps and glowing green soles.', bp:{shY:.185,aL:[.01,.21],aR:[.79,.99],aBot:.50,apL:[.13,.20],apR:[.87,.20],hipY:.42,legTop:.435,kneeY:.70,lL:[.07,.495],lR:[.505,.93]}},
+ {id:'rakib',  name:'Rakib',   img:'assets/rakib-front.jpg',   back:'assets/rakib-back.png',   role:'Tech Runner', desc:'Denim-jacket runner with blazing gold hair — blue denim jacket with the golden TapeOut bowtie on his back, black cargo pants and gold-lit sneakers.', bp:{shY:.185,aL:[.00,.20],aR:[.80,1.0],aBot:.44,apL:[.125,.20],apR:[.875,.20],hipY:.41,legTop:.425,kneeY:.69,lL:[.08,.495],lR:[.505,.92]}},
+ {id:'mosfikur',name:'Mosfikur',img:'assets/mosfikur-front.jpg',back:'assets/mosfikur-back.png',role:'Tech Runner', desc:'Blue & white tech runner — blue-and-white spiked hair, white & teal armoured jacket with the blue TapeOut bowtie on his back, harness straps and glowing blue sneakers.', bp:{shY:.18,aL:[.01,.20],aR:[.80,.99],aBot:.49,apL:[.13,.195],apR:[.87,.195],hipY:.43,legTop:.445,kneeY:.705,lL:[.06,.495],lR:[.505,.94]}},
+ {id:'xiaohe', name:'Xiaohe',  img:'assets/xiaohe-front.jpg',  back:'assets/xiaohe-back.png',  role:'Eastern Fantasy', desc:'Eastern fantasy runner in green & gold — flowing green & cream robe with gold cloud embroidery, jade ornaments and tassels, and the golden TapeOut bowtie medallion on his back.', bp:{shY:.205,aL:[.02,.24],aR:[.76,.98],aBot:.53,apL:[.145,.22],apR:[.855,.22],hipY:.64,legTop:.66,kneeY:.845,lL:[.20,.495],lR:[.505,.80]}},
+ {id:'izero',  name:'izero',   img:'assets/izero-front.jpg',   back:'assets/izero-back.png',   role:'Speedster · Tech Warrior', desc:'Red-haired speedster and tech warrior — teal & white armour with purple neon lights, the glowing purple TapeOut bowtie on his back, black cargo pants and purple-lit sneakers.', bp:{shY:.18,aL:[.01,.215],aR:[.785,.99],aBot:.49,apL:[.135,.19],apR:[.865,.19],hipY:.39,legTop:.405,kneeY:.685,lL:[.05,.495],lR:[.505,.95]}}
+];
+/* per-character sheet data used by the artwork runner: glow colour for the
+   rim halo / player light, and coat type (robe / cape / coat get a swaying
+   skirt piece cut from the sheet) */
+var PALS={
+ blonskr:{jacket:0x1d3557,jacket2:0x2b5ea7,pants:0x111827,hair:0x38bdf8,glow:0xe8fbff,shoe:0x0f172a,shoeGlow:0x22d3ee,accent:0xf97316,coat:'hoodie',hairStyle:'spiky'},
+ ryan:{jacket:0x8c1d18,jacket2:0x171717,pants:0x1f2937,hair:0xff6a00,glow:0xffc233,shoe:0x171717,shoeGlow:0xffc233,accent:0xffc233,coat:'robe',hairStyle:'flame'},
+ william:{jacket:0x14532d,jacket2:0xe8f6f3,pants:0x1e3a5f,hair:0x2dd4bf,glow:0xffffff,shoe:0x0f172a,shoeGlow:0x2dd4bf,accent:0x2dd4bf,coat:'hoodie',hairStyle:'spiky'},
+ benson:{jacket:0x0e5a54,jacket2:0x123c4a,pants:0x1c2b33,hair:0xe6edf3,glow:0x38bdf8,shoe:0x0f172a,shoeGlow:0x38bdf8,accent:0x7dd3fc,coat:'cape',hairStyle:'spiky'},
+ pony:{jacket:0xeef2f5,jacket2:0x1e3a8a,pants:0x1e293b,hair:0xf8fafc,glow:0x9fd8ff,shoe:0x111827,shoeGlow:0x60a5fa,accent:0x38bdf8,coat:'cape',hairStyle:'ponytail'},
+ joooooo:{jacket:0x6d28d9,jacket2:0xf1f5f9,pants:0x2e1065,hair:0xc084fc,glow:0xffb020,shoe:0x1e1b4b,shoeGlow:0xffb020,accent:0xfbbf24,coat:'coat',hairStyle:'long'},
+ chicken:{jacket:0x8a3320,jacket2:0x5b2416,pants:0x292524,hair:0xd8d3cc,glow:0xff7a1a,shoe:0x1c1917,shoeGlow:0xff7a1a,accent:0xffb020,coat:'coat',hairStyle:'crest'},
+ xerexx:{jacket:0x111318,jacket2:0x23262d,pants:0x0b0d10,hair:0xb8bec9,glow:0x7dd3fc,shoe:0x0b0d10,shoeGlow:0x7dd3fc,accent:0x38bdf8,coat:'jacket',hairStyle:'spiky'},
+ zexo:{jacket:0x5b21b6,jacket2:0xf5f0e6,pants:0x3b1470,hair:0xffc233,glow:0xffc233,shoe:0x1e1b4b,shoeGlow:0x2dd4bf,accent:0x2dd4bf,coat:'robe',hairStyle:'long'},
+ rana:{jacket:0xf2f5f7,jacket2:0x9fc6d8,pants:0x11151c,hair:0xf4f7f9,glow:0x22d3ee,shoe:0xe8edf0,shoeGlow:0x22d3ee,accent:0x22d3ee,coat:'armor',hairStyle:'spiky'},
+ prince:{jacket:0x101214,jacket2:0x1d2420,pants:0x0d0f10,hair:0x14161a,glow:0x2bff9a,shoe:0x101214,shoeGlow:0x2bff9a,accent:0x2bff9a,coat:'jacket',hairStyle:'spiky'},
+ rakib:{jacket:0x2b4c7e,jacket2:0x1d3557,pants:0x12161d,hair:0xffb52e,glow:0xffb52e,shoe:0x14161c,shoeGlow:0xffb52e,accent:0xffb52e,coat:'jacket',hairStyle:'flame'},
+ mosfikur:{jacket:0xeef3f5,jacket2:0x1f7a8c,pants:0x10151a,hair:0x3d7bff,glow:0x2f7bff,shoe:0xe8edf0,shoeGlow:0x38bdf8,accent:0xf5b301,coat:'armor',hairStyle:'spiky'},
+ xiaohe:{jacket:0x1d5c3a,jacket2:0xf3e9cf,pants:0x1a2e22,hair:0xf2ead2,glow:0xffc233,shoe:0x1c2420,shoeGlow:0xffc233,accent:0xd4af37,coat:'robe',hairStyle:'topknot'},
+ izero:{jacket:0x0f766e,jacket2:0xeef2f3,pants:0x11151c,hair:0xe83a2e,glow:0xa855f7,shoe:0xe8edf0,shoeGlow:0xa855f7,accent:0xa855f7,coat:'armor',hairStyle:'spiky'}
+};
+var selected=0;
+
+/* grid */
+var grid=document.getElementById('charGrid');
+CHARS.forEach(function(c,i){
+  var b=document.createElement('button');
+  b.className='charCard'+(i===0?' sel':''); b.type='button'; b.setAttribute('aria-label','Select '+c.name);
+  b.innerHTML='<img src="'+c.img+'" alt="'+c.name+' portrait" loading="lazy" /><div class="nm">'+c.name+'</div><div class="rl">'+c.role+'</div>';
+  b.addEventListener('click',function(){ selectChar(i); blip(660,.06,'square'); });
+  grid.appendChild(b);
+});
+function selectChar(i){
+  selected=i;
+  var cards=grid.children;
+  for(var k=0;k<cards.length;k++) cards[k].classList.toggle('sel',k===i);
+  document.getElementById('selImg').src=CHARS[i].img;
+  document.getElementById('selName').textContent=CHARS[i].name;
+  document.getElementById('selDesc').textContent=CHARS[i].desc;
+  buildPlayer(CHARS[i]);
+}
+document.getElementById('selDesc').textContent=CHARS[0].desc;
+
+/* ================= AUDIO — SFX + looping cyberpunk music =================
+   Music is synthesized live with Web Audio (no audio file needed): a driving
+   132 BPM synthwave loop — kick / hats / snare, a rolling saw bass, a bright
+   arpeggio and pads over Am–F–C–G. It starts on START RUN (a user gesture,
+   so browsers allow it), loops until pause / game over, and ♪ mutes it.
+   SFX run through their own quieter bus so they sit under the music. */
+var AC=null, sfxBus=null, musicBus=null, musicOn=true, musicTimer=null, musicStep=0, nextNoteTime=0, noiseBuf=null;
+function audio(){
+  if(!AC){
+    try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+    if(AC){
+      sfxBus=AC.createGain(); sfxBus.gain.value=.8; sfxBus.connect(AC.destination);
+      musicBus=AC.createGain(); musicBus.gain.value=musicOn?.42:0; musicBus.connect(AC.destination);
+      var len=AC.sampleRate*.5; noiseBuf=AC.createBuffer(1,len,AC.sampleRate);
+      var d=noiseBuf.getChannelData(0); for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+    }
+  }
+  if(AC&&AC.state==='suspended') AC.resume(); return AC;
+}
+function blip(freq,dur,type,vol){
+  var ac=audio(); if(!ac||!sfxBus) return;
+  var o=ac.createOscillator(), g=ac.createGain();
+  o.type=type||'sine'; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||.12,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+(dur||.1));
+  o.connect(g); g.connect(sfxBus); o.start(); o.stop(ac.currentTime+(dur||.1));
+}
+function coinSound(){ blip(1320,.09,'square',.07); setTimeout(function(){blip(1760,.12,'square',.07);},45); }
+var BPM=132, SPB=60/BPM, STEP=SPB/2; /* 8th-note steps */
+var BASSLINE=[55,0,55,55, 0,55,0,65.41, 55,0,55,55, 49,0,61.74,0, 43.65,0,43.65,43.65, 0,43.65,0,55, 43.65,0,43.65,43.65, 41.2,0,49,0, 65.41,0,65.41,65.41, 0,65.41,0,82.41, 65.41,0,65.41,65.41, 61.74,0,73.42,0, 49,0,49,49, 0,49,0,61.74, 49,0,49,49, 55,0,73.42,0];
+var ARP=[220,261.63,329.63,440, 349.23,440,523.25,698.46, 261.63,329.63,392,523.25, 196,246.94,293.66,392];
+var PADS=[[110,130.81,164.81],[87.31,110,130.81],[130.81,164.81,196],[98,123.47,146.83]];
+function mKick(t){ var o=AC.createOscillator(),g=AC.createGain(); o.type='sine'; o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(38,t+.11); g.gain.setValueAtTime(.9,t); g.gain.exponentialRampToValueAtTime(.001,t+.22); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t+.24); }
+function mHat(t,open){ var s=AC.createBufferSource(); s.buffer=noiseBuf; var f=AC.createBiquadFilter(); f.type='highpass'; f.frequency.value=7500; var g=AC.createGain(); g.gain.setValueAtTime(open?.16:.1,t); g.gain.exponentialRampToValueAtTime(.001,t+(open?.22:.05)); s.connect(f); f.connect(g); g.connect(musicBus); s.start(t); s.stop(t+.25); }
+function mSnare(t){ var s=AC.createBufferSource(); s.buffer=noiseBuf; var f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1800; var g=AC.createGain(); g.gain.setValueAtTime(.32,t); g.gain.exponentialRampToValueAtTime(.001,t+.14); s.connect(f); f.connect(g); g.connect(musicBus); s.start(t); s.stop(t+.16); }
+function mBass(t,freq){ if(!freq) return; var o=AC.createOscillator(),fl=AC.createBiquadFilter(),g=AC.createGain(); o.type='sawtooth'; o.frequency.value=freq; fl.type='lowpass'; fl.frequency.setValueAtTime(900,t); fl.frequency.exponentialRampToValueAtTime(220,t+STEP*.9); fl.Q.value=6; g.gain.setValueAtTime(.34,t); g.gain.exponentialRampToValueAtTime(.001,t+STEP*.95); o.connect(fl); fl.connect(g); g.connect(musicBus); o.start(t); o.stop(t+STEP); }
+function mArp(t,freq){ var o=AC.createOscillator(),g=AC.createGain(); o.type='square'; o.frequency.value=freq; g.gain.setValueAtTime(.08,t); g.gain.exponentialRampToValueAtTime(.001,t+STEP*.9); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t+STEP); }
+function mPad(t,bar){ PADS[bar%4].forEach(function(fr){ var o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter(); o.type='sawtooth'; o.frequency.value=fr; o.detune.value=7; fl.type='lowpass'; fl.frequency.value=1100; var dur=SPB*4; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.045,t+.3); g.gain.setValueAtTime(.045,t+dur-.3); g.gain.linearRampToValueAtTime(0,t+dur); o.connect(fl); fl.connect(g); g.connect(musicBus); o.start(t); o.stop(t+dur+.05); }); }
+function musicScheduler(){
+  if(!AC) return;
+  while(nextNoteTime<AC.currentTime+.18){
+    var step=musicStep, bar=Math.floor(step/8)%4, inBar=step%8;
+    if(inBar%2===0) mKick(nextNoteTime);
+    if(inBar%2===1) mHat(nextNoteTime,inBar===7);
+    if(inBar===2||inBar===6) mSnare(nextNoteTime);
+    mBass(nextNoteTime,BASSLINE[step%BASSLINE.length]);
+    mArp(nextNoteTime,ARP[step%16]* (Math.floor(step/16)%2? 1:1));
+    if(inBar===0) mPad(nextNoteTime,bar);
+    nextNoteTime+=STEP; musicStep++;
+  }
+}
+function startMusic(){ var ac=audio(); if(!ac||musicTimer) return; musicStep=0; nextNoteTime=ac.currentTime+.06; musicTimer=setInterval(musicScheduler,90); }
+function stopMusic(){ if(musicTimer){ clearInterval(musicTimer); musicTimer=null; } }
+function setMusicOn(on){
+  musicOn=on;
+  if(musicBus&&AC) musicBus.gain.setTargetAtTime(on?.42:0,AC.currentTime,.05);
+  var b1=document.getElementById('musicBtn'), b2=document.getElementById('musicBtn2');
+  if(b1) b1.classList.toggle('off',!on);
+  if(b2){ b2.classList.toggle('off',!on); b2.textContent=on?'♪ MUSIC: ON':'♪ MUSIC: OFF'; }
+}
+
+/* ================= THREE SETUP ================= */
+var wrap=document.getElementById('gameWrap');
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x06101d);
+scene.fog=new THREE.Fog(0x06101d,42,118);
+var camera=new THREE.PerspectiveCamera(62,1,.1,300);
+camera.position.set(0,4.6,7.3); camera.lookAt(0,1.55,-10);
+var renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
+if('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace=THREE.SRGBColorSpace;
+else if(THREE.sRGBEncoding) renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.16;
+wrap.insertBefore(renderer.domElement,wrap.firstChild);
+/* no PMREM environment pass: it stalls first load on software renderers;
+   glossy/wet materials below use lights + emissive + clearcoat highlights instead */
+var hemi=new THREE.HemisphereLight(0x9fd8ff,0x0a1420,.75); scene.add(hemi);
+var sun=new THREE.DirectionalLight(0xfff2cf,1.15); sun.position.set(6,14,6); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=16; sun.shadow.camera.bottom=-20;
+scene.add(sun);
+var rim=new THREE.DirectionalLight(0x22d3ee,.55); rim.position.set(-6,5,-10); scene.add(rim);
+var playerGlow=new THREE.PointLight(0xffc233,1.15,10); playerGlow.position.set(0,1.6,1.6); scene.add(playerGlow);
+var goldAmb=new THREE.PointLight(0xd6ecff,.4,26); goldAmb.position.set(0,3.2,-7); scene.add(goldAmb);
+/* soft round glow sprite texture (for coins, lamps, bowtie halo — never hard squares) */
+function glowTexture(){
+  var c=document.createElement('canvas'); c.width=c.height=128; var g=c.getContext('2d');
+  var gr=g.createRadialGradient(64,64,2,64,64,64); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.35,'rgba(255,255,255,.45)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+var glowTex=glowTexture();
+function makeGlow(color,scale,opacity){
+  var m=new THREE.SpriteMaterial({map:glowTex,color:color,transparent:true,opacity:opacity==null?.55:opacity,blending:THREE.AdditiveBlending,depthWrite:false});
+  var s=new THREE.Sprite(m); s.scale.set(scale,scale,1); return s;
+}
+/* the whole running world lives in this group — turns rotate it around the player */
+var world=new THREE.Group(); scene.add(world);
+
+function resize(){
+  var w=wrap.clientWidth,h=wrap.clientHeight;
+  if(w<10||h<10) return;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);
+
+/* ================= REALISTIC SURFACE TEXTURES =================
+   Every surface is painted in detail on canvas — stone slabs with bevels,
+   cracks, moss and wet sheen; asphalt with aggregate, patched cracks and
+   rain puddles; brushed metal plates with rivets; snow, sand and regolith —
+   then lit by the zone sun / neon so it reads as a real place, not flat
+   colour. One track + ground texture set per world, swapped per zone. */
+function cnv(w,h){ var c=document.createElement('canvas'); c.width=w; c.height=h; return [c,c.getContext('2d')]; }
+function speckle(g,w,h,n,cols,aMax,sMax){
+  for(var i=0;i<n;i++){ g.fillStyle=cols[i%cols.length]; g.globalAlpha=.05+Math.random()*(aMax||.16);
+    var s=1+Math.random()*(sMax||3); g.fillRect(Math.random()*w,Math.random()*h,s,s); }
+  g.globalAlpha=1;
+}
+function cracks(g,w,h,n,col){
+  g.strokeStyle=col; g.globalAlpha=.35; g.lineWidth=1.4;
+  for(var i=0;i<n;i++){ var x=Math.random()*w,y=Math.random()*h; g.beginPath(); g.moveTo(x,y);
+    for(var k=0;k<4;k++){ x+=(Math.random()-.5)*36; y+=(Math.random()-.5)*36; g.lineTo(x,y); } g.stroke(); }
+  g.globalAlpha=1;
+}
+function blob(g,x,y,r,col,a){ var gr=g.createRadialGradient(x,y,1,x,y,r); gr.addColorStop(0,col); gr.addColorStop(1,'rgba(0,0,0,0)'); g.globalAlpha=a; g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2); g.globalAlpha=1; }
+var TRACK_STYLE={
+  temple:{base:'#4c463c',slab:[104,96,80],joint:'#2e2a22',moss:.8,wet:.55,streak:'140,220,255'},
+  city:{base:'#23262b',slab:[52,56,64],joint:'#14161a',wet:1,streak:'120,220,255',asphalt:1},
+  tunnel:{base:'#1d2530',slab:[44,54,68],joint:'#0d1218',wet:.8,streak:'90,230,255',metal:1},
+  jungle:{base:'#4a4438',slab:[100,94,74],joint:'#2c2a20',moss:1,wet:.5,streak:'150,255,190'},
+  sky:{base:'#3d4652',slab:[96,106,120],joint:'#262c36',wet:.45,streak:'170,225,255',metal:.5},
+  snow:{base:'#5a6068',slab:[86,92,102],joint:'#3c424c',snow:.85,wet:.35,streak:'190,230,255'},
+  desert:{base:'#8a6f42',slab:[178,148,98],joint:'#6e5836',sand:.8,wet:0,streak:'255,230,170'},
+  neon:{base:'#1c1826',slab:[46,40,62],joint:'#100c1a',wet:1,streak:'255,110,230',asphalt:1},
+  moon:{base:'#3a3f45',slab:[88,94,102],joint:'#24282e',wet:.25,streak:'170,220,255',metal:.6,dust:.7}
+};
+function trackTextureFor(key){
+  var st=TRACK_STYLE[key], cc=cnv(512,512), c=cc[0], g=cc[1];
+  g.fillStyle=st.base; g.fillRect(0,0,512,512);
+  var cols=2, rows=4, sw=512/cols, sh=512/rows;
+  for(var r=0;r<rows;r++) for(var q=0;q<cols;q++){
+    var v=(Math.random()-.5)*22, x=q*sw, y=r*sh, s=st.slab;
+    g.fillStyle='rgb('+Math.round(s[0]+v)+','+Math.round(s[1]+v)+','+Math.round(s[2]+v)+')';
+    g.fillRect(x+3,y+3,sw-6,sh-6);
+    g.fillStyle='rgba(255,255,255,.10)'; g.fillRect(x+3,y+3,sw-6,7);
+    g.fillStyle='rgba(0,0,0,.28)'; g.fillRect(x+3,y+sh-10,sw-6,7);
+    g.fillStyle=st.joint; g.fillRect(x,y,3,sh); g.fillRect(x,y,sw,3);
+    if(st.metal){ g.fillStyle='rgba(0,0,0,.35)';
+      [[x+12,y+12],[x+sw-12,y+12],[x+12,y+sh-12],[x+sw-12,y+sh-12]].forEach(function(p){ g.beginPath(); g.arc(p[0],p[1],3.4,0,7); g.fill(); });
+      g.fillStyle='rgba(255,255,255,.06)'; g.fillRect(x+sw/2-1,y+8,2,sh-16); }
+  }
+  speckle(g,512,512,2600,['#ffffff','#000000','#9aa4ae'],.14,3);
+  cracks(g,512,512,st.asphalt?7:4,'#101216');
+  if(st.moss) for(var m=0;m<26;m++) blob(g,Math.random()*512,Math.random()*512,16+Math.random()*30,'rgba(74,124,52,1)',.5);
+  if(st.snow){ for(var sn=0;sn<30;sn++) blob(g,Math.random()*512,Math.random()*512,26+Math.random()*54,'rgba(240,248,255,1)',.75);
+    speckle(g,512,512,500,['#ffffff','#cfe4f7'],.3,2); }
+  if(st.sand) for(var sa=0;sa<22;sa++) blob(g,Math.random()<.5?Math.random()*70:442+Math.random()*70,Math.random()*512,30+Math.random()*50,'rgba(226,192,128,1)',.65);
+  if(st.dust) for(var du=0;du<18;du++) blob(g,Math.random()*512,Math.random()*512,24+Math.random()*40,'rgba(160,166,175,1)',.4);
+  if(st.wet>0){ /* rain puddles: dark glassy patches with a neon reflection streak */
+    for(var p=0;p<7;p++){ var px=40+Math.random()*430, py=30+Math.random()*450, pr=22+Math.random()*46;
+      g.fillStyle='rgba(6,10,16,.5)'; g.beginPath(); g.ellipse(px,py,pr,pr*.42,0,0,7); g.fill();
+      var gr=g.createLinearGradient(px,py-pr,px,py+pr);
+      gr.addColorStop(0,'rgba('+st.streak+',0)'); gr.addColorStop(.5,'rgba('+st.streak+','+(.34*st.wet)+')'); gr.addColorStop(1,'rgba('+st.streak+',0)');
+      g.fillStyle=gr; g.fillRect(px-3,py-pr,6,pr*2);
+      g.fillStyle='rgba(255,255,255,.13)'; g.fillRect(px-pr*.6,py-2,pr*1.2,3); } }
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(2,9); t.anisotropy=8; t.encoding=THREE.sRGBEncoding; return t;
+}
+var GROUND_STYLE={
+  temple:{base:'#3d5231',cols:['#5d7a43','#2c4023','#7a8f56'],kind:'grass'},
+  city:{base:'#2b2f36',cols:['#3a3f47','#1e2126','#4a5058'],kind:'concrete'},
+  tunnel:{base:'#141a21',cols:['#1e262f','#0d1116','#2a333d'],kind:'concrete'},
+  jungle:{base:'#2e4423',cols:['#47632f','#22331a','#5d7a3a','#6e5836'],kind:'forest'},
+  sky:{base:'#bcd9ea',cols:['#d6ecf8','#9fc4de','#ffffff'],kind:'haze'},
+  snow:{base:'#dde8f2',cols:['#ffffff','#c3d6e8','#eef6fc'],kind:'snow'},
+  desert:{base:'#cfa96e',cols:['#e3c188','#b8935a','#eed3a0'],kind:'sand'},
+  neon:{base:'#171226',cols:['#241a3d','#0f0a1e','#312154'],kind:'concrete'},
+  moon:{base:'#565c63',cols:['#6a7076','#43484e','#7d838a'],kind:'regolith'}
+};
+function groundTextureFor(key){
+  var st=GROUND_STYLE[key], cc=cnv(256,256), g=cc[1];
+  g.fillStyle=st.base; g.fillRect(0,0,256,256);
+  speckle(g,256,256,2400,st.cols,.22,4);
+  if(st.kind==='grass'||st.kind==='forest'){ g.strokeStyle='rgba(30,50,20,.5)'; g.lineWidth=1.2;
+    for(var i=0;i<340;i++){ var x=Math.random()*256,y=Math.random()*256; g.beginPath(); g.moveTo(x,y); g.lineTo(x+(Math.random()-.5)*3,y-3-Math.random()*5); g.stroke(); }
+    if(st.kind==='forest') for(var lf=0;lf<40;lf++) blob(g,Math.random()*256,Math.random()*256,8+Math.random()*14,'rgba(20,34,14,1)',.35); }
+  if(st.kind==='concrete'){ g.strokeStyle='rgba(0,0,0,.4)'; g.lineWidth=2;
+    g.strokeRect(1,1,254,254); g.beginPath(); g.moveTo(128,0); g.lineTo(128,256); g.moveTo(0,128); g.lineTo(256,128); g.stroke();
+    cracks(g,256,256,3,'#0c0e11'); }
+  if(st.kind==='sand'){ g.strokeStyle='rgba(150,116,64,.4)'; for(var s2=0;s2<26;s2++){ g.beginPath(); g.arc(Math.random()*256,Math.random()*256,10+Math.random()*26,Math.PI*.15,Math.PI*.6); g.stroke(); } }
+  if(st.kind==='snow') speckle(g,256,256,700,['#ffffff','#dcecf8'],.35,2);
+  if(st.kind==='regolith'){ for(var cr=0;cr<12;cr++){ var cx=Math.random()*256,cy=Math.random()*256,crad=6+Math.random()*20;
+      g.strokeStyle='rgba(30,33,38,.55)'; g.lineWidth=2.4; g.beginPath(); g.arc(cx,cy,crad,0,7); g.stroke();
+      g.fillStyle='rgba(255,255,255,.07)'; g.beginPath(); g.arc(cx-2,cy-2,crad*.8,0,7); g.fill(); } }
+  if(st.kind==='haze') for(var hz=0;hz<16;hz++) blob(g,Math.random()*256,Math.random()*256,30+Math.random()*40,'rgba(255,255,255,1)',.3);
+  var t=new THREE.CanvasTexture(cc[0]); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(14,14); t.anisotropy=8; t.encoding=THREE.sRGBEncoding; return t;
+}
+var trackTexs={}, groundTexs={}, parapetTexKey={};
+['temple','city','tunnel','jungle','sky','snow','desert','neon','moon'].forEach(function(k){ trackTexs[k]=trackTextureFor(k); groundTexs[k]=groundTextureFor(k); });
+/* track — glossy wet finish: clearcoat + low roughness so lamps, signs and
+   coins smear reflections across it like the reference video's streets */
+var trackTex=trackTexs.temple;
+var trackMatWet=(THREE.MeshPhysicalMaterial? new THREE.MeshPhysicalMaterial({map:trackTex,bumpMap:trackTex,bumpScale:.55,color:0xffffff,roughness:.16,metalness:.42,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.35}) : new THREE.MeshStandardMaterial({map:trackTex,bumpMap:trackTex,bumpScale:.55,color:0xffffff,roughness:.18,metalness:.55,envMapIntensity:1.2}));
+var track=new THREE.Mesh(new THREE.PlaneGeometry(11.5,260),trackMatWet);
+track.rotation.x=-Math.PI/2; track.position.z=-105; track.receiveShadow=true; world.add(track);
+var groundMat=new THREE.MeshStandardMaterial({map:groundTexs.temple,bumpMap:groundTexs.temple,bumpScale:.5,color:0xffffff,roughness:1});
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),groundMat);
+ground.rotation.x=-Math.PI/2; ground.position.y=-.06; ground.position.z=-80; ground.receiveShadow=true; world.add(ground);
+/* ============ GRADUAL ZONE MORPH — overlay surfaces ============
+   The next world's track and ground sit as transparent overlays a hair
+   above the current ones. As the runner nears a zone border their opacity
+   follows the approach (see updateZoneBlend), so the surface under your
+   feet literally becomes the new land as you travel into it — no swap,
+   no cut. At the border the base surfaces take over the new textures and
+   the overlays fade back to zero, hidden underneath the completed blend. */
+var nextTrackTex=null;
+var trackMat2=trackMatWet.clone(); trackMat2.transparent=true; trackMat2.opacity=0; trackMat2.depthWrite=false;
+var track2=new THREE.Mesh(new THREE.PlaneGeometry(11.5,260),trackMat2);
+track2.rotation.x=-Math.PI/2; track2.position.set(0,.006,-105); track2.receiveShadow=true; track2.visible=false; track2.renderOrder=1; world.add(track2);
+var groundMat2=groundMat.clone(); groundMat2.transparent=true; groundMat2.opacity=0; groundMat2.depthWrite=false;
+var ground2=new THREE.Mesh(new THREE.PlaneGeometry(400,400),groundMat2);
+ground2.rotation.x=-Math.PI/2; ground2.position.y=-.05; ground2.position.z=-80; ground2.visible=false; ground2.renderOrder=1; world.add(ground2);
+/* lane glow lines + rails */
+var laneMat=new THREE.MeshBasicMaterial({color:0x22d3ee});
+var frameParts=[]; /* track furniture that always stays in the canonical frame */
+[-1.1,1.1].forEach(function(x){
+  var l=new THREE.Mesh(new THREE.BoxGeometry(.07,.03,260),laneMat); l.position.set(x,.02,-105); world.add(l); frameParts.push(l);
+});
+var railMat=new THREE.MeshStandardMaterial({color:0x1a1608,emissive:0x8a6200,emissiveIntensity:.7,roughness:.4,metalness:.6});
+[-3.35,3.35].forEach(function(x){
+  var r=new THREE.Mesh(new THREE.BoxGeometry(.16,.5,260),railMat);
+  r.position.set(x,.25,-105); world.add(r); frameParts.push(r);
+});
+/* low parapet walls edging the track — the stone bridge walls / kerbs of the
+   reference worlds; their surface swaps with the zone (stone, metal, sand…) */
+var parapetMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:.05,bumpScale:.6});
+[-4.35,4.35].forEach(function(x){
+  var wgeo=new THREE.BoxGeometry(.55,.62,260); wgeo.translate(0,.31,0);
+  var wall=new THREE.Mesh(wgeo,parapetMat); wall.position.set(x,0,-105); wall.receiveShadow=true; wall.castShadow=true; world.add(wall); frameParts.push(wall);
+  var cap=new THREE.Mesh(new THREE.BoxGeometry(.66,.09,260),railMat); cap.position.set(x,.66,-105); world.add(cap); frameParts.push(cap);
+});
+/* parapet overlay walls — the next world's kerb surface fades in over the
+   current walls during a zone blend, exactly like the track overlay */
+var parapetMat2=parapetMat.clone(); parapetMat2.transparent=true; parapetMat2.opacity=0; parapetMat2.depthWrite=false;
+var parapetWalls2=[];
+[-4.35,4.35].forEach(function(x){
+  var wgeo2=new THREE.BoxGeometry(.58,.65,260); wgeo2.translate(0,.315,0);
+  var wall2=new THREE.Mesh(wgeo2,parapetMat2); wall2.position.set(x,0,-105); wall2.visible=false; wall2.renderOrder=1; world.add(wall2); frameParts.push(wall2); parapetWalls2.push(wall2);
+});
+/* neon street lamps + wet sheen streaks + ambient spark particles */
+var lampGlowMat=new THREE.MeshBasicMaterial({color:0xffd98a});
+var streakMat=new THREE.MeshBasicMaterial({color:0xffc233,transparent:true,opacity:.32,blending:THREE.AdditiveBlending,depthWrite:false});
+var lamps=[];
+for(var li=0;li<14;li++){
+  var lg=new THREE.Group(); var lside=li%2?1:-1;
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,4.6,8),railMat); pole.position.y=2.3; lg.add(pole);
+  var armBar=new THREE.Mesh(new THREE.BoxGeometry(1.1,.09,.09),railMat); armBar.position.set(-lside*.5,4.55,0); lg.add(armBar);
+  var orb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),lampGlowMat); orb.position.set(-lside*.95,4.5,0); lg.add(orb);
+  var halo=makeGlow(0xffc233,2.8,.55); halo.position.set(-lside*.95,4.5,0); lg.add(halo);
+  /* wet reflection: the lamp's light smears across the damp track toward the runner */
+  var sgeo=new THREE.PlaneGeometry(.55,4.6); sgeo.rotateX(-Math.PI/2);
+  var streak=new THREE.Mesh(sgeo,streakMat); streak.position.set(-lside*1.15,.015,.6); lg.add(streak);
+  var pgeo=new THREE.CircleGeometry(.34,14); pgeo.rotateX(-Math.PI/2);
+  var pool=new THREE.Mesh(pgeo,new THREE.MeshBasicMaterial({color:0x0a141f,transparent:true,opacity:.5,depthWrite:false})); pool.position.set(-lside*.95,.012,0); lg.add(pool);
+  lg.position.set(lside*4.85,0,-li*18-6); lg.userData.side=lside; world.add(lg); lamps.push(lg);
+}
+var sheenMat=new THREE.MeshBasicMaterial({color:0xffc233,transparent:true,opacity:.10,blending:THREE.AdditiveBlending,depthWrite:false});
+for(var shi=0;shi<10;shi++){
+  var sh=new THREE.Mesh(new THREE.PlaneGeometry(1.1+Math.random()*1.6,5+Math.random()*7),sheenMat);
+  sh.rotation.x=-Math.PI/2; sh.position.set((Math.random()-.5)*7,.012,-shi*24-Math.random()*10); world.add(sh); frameParts.push(sh);
+}
+/* standing puddles on the track — near-mirror discs that catch the zone
+   light, with a bright reflection streak; they thin out in dry worlds */
+var puddleMat=new THREE.MeshStandardMaterial({color:0x111c28,roughness:.05,metalness:.9,transparent:true,opacity:.85,envMapIntensity:1.7,depthWrite:false});
+var puddleStreakMat=new THREE.MeshBasicMaterial({color:0xffc233,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false});
+var puddles=[];
+for(var pui=0;pui<12;pui++){
+  var pg=new THREE.Group();
+  var pgeo2=new THREE.CircleGeometry(1,20); pgeo2.rotateX(-Math.PI/2);
+  var pm=new THREE.Mesh(pgeo2,puddleMat); pm.scale.set(.8+Math.random()*1.1,1,1.4+Math.random()*1.6); pg.add(pm);
+  var psg=new THREE.PlaneGeometry(.34,2.6); psg.rotateX(-Math.PI/2);
+  var ps=new THREE.Mesh(psg,puddleStreakMat); ps.position.y=.006; pg.add(ps);
+  pg.position.set((Math.random()-.5)*7.6,.014,-pui*20-Math.random()*12);
+  world.add(pg); puddles.push(pg);
+}
+var sparkCount=260, sparkPos=new Float32Array(sparkCount*3), sparkVel=[];
+for(var spi=0;spi<sparkCount;spi++){ sparkPos[spi*3]=(Math.random()-.5)*36; sparkPos[spi*3+1]=Math.random()*11; sparkPos[spi*3+2]=10-Math.random()*130; sparkVel.push(.2+Math.random()*.8); }
+var sparkGeo=new THREE.BufferGeometry(); sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3));
+var sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({map:glowTex,color:0x9fd8ff,size:.5,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true}));
+world.add(sparks);
+/* footstep / speed trail particles behind the runner */
+var trailCount=90, trailPos=new Float32Array(trailCount*3), trailLife=new Float32Array(trailCount);
+for(var tii=0;tii<trailCount;tii++) trailPos[tii*3+1]=-10;
+var trailGeo=new THREE.BufferGeometry(); trailGeo.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
+var trail=new THREE.Points(trailGeo,new THREE.PointsMaterial({map:glowTex,color:0xffc233,size:.6,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));
+scene.add(trail); var trailIdx=0;
+/* material for the side roads at turn junctions (tinted to match the track each frame) */
+var crossMat=new THREE.MeshStandardMaterial({color:0x8d99a8,roughness:.9,metalness:.1});
+var crossTex=trackTex.clone(); crossTex.needsUpdate=true; crossTex.repeat.set(14,1); crossMat.map=crossTex;
+/* moving dash strips (speed feel) */
+var dashes=[];
+for(var d=0;d<26;d++){
+  var dm=new THREE.Mesh(new THREE.BoxGeometry(.14,.04,2.6),new THREE.MeshBasicMaterial({color:0xf5b301}));
+  dm.position.set(d%2? -2.2:2.2,.03,-d*9); dm.userData.x0=dm.position.x; world.add(dm); dashes.push(dm);
+}
+/* ================= DETAILED SIDE SCENERY =================
+   Real built places, not plain blocks: carved stone pillars and bridge
+   towers, window-lit buildings with glowing signs, jungle trees and ruins,
+   snow pines and castle turrets, desert columns and obelisks, moon domes
+   and dishes. Shared unit geometries + canvas-painted materials keep it
+   fast; each world rebuilds the same 22 slots with its own architecture. */
+function facadeTexture(base,litCols,signCol){
+  var cc=cnv(128,256), g=cc[1];
+  var gr=g.createLinearGradient(0,0,0,256); gr.addColorStop(0,base); gr.addColorStop(1,'#05080e');
+  g.fillStyle=gr; g.fillRect(0,0,128,256);
+  speckle(g,128,256,700,['#ffffff','#000000'],.10,2);
+  for(var y=10;y<240;y+=17) for(var x=9;x<116;x+=17){
+    var lit=Math.random();
+    g.fillStyle=lit>.42? litCols[Math.floor(Math.random()*litCols.length)] : 'rgba(16,26,40,.92)';
+    g.globalAlpha=lit>.42? .55+Math.random()*.45 : 1; g.fillRect(x,y,10,11); g.globalAlpha=1;
+    g.fillStyle='rgba(255,255,255,.16)'; g.fillRect(x,y,10,2);
+  }
+  if(signCol){ g.fillStyle=signCol; g.globalAlpha=.9; g.fillRect(52,0,24,256); g.globalAlpha=1;
+    g.fillStyle='rgba(255,255,255,.85)'; for(var sy=14;sy<240;sy+=30) g.fillRect(61,sy,6,16); }
+  var t=new THREE.CanvasTexture(cc[0]); t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t;
+}
+function stoneTexture(base,joint,mossy){
+  var cc=cnv(256,256), g=cc[1];
+  g.fillStyle=base; g.fillRect(0,0,256,256);
+  speckle(g,256,256,2200,['#ffffff','#000000','#5c5546'],.16,3);
+  g.strokeStyle=joint; g.lineWidth=3;
+  for(var y=0;y<=256;y+=52){ g.beginPath(); g.moveTo(0,y); g.lineTo(256,y); g.stroke(); }
+  for(var r2=0;r2<5;r2++) for(var xo=(r2%2)*64;xo<256;xo+=128){ g.beginPath(); g.moveTo(xo,r2*52); g.lineTo(xo,r2*52+52); g.stroke(); }
+  cracks(g,256,256,4,'#2c2820');
+  g.fillStyle='rgba(255,255,255,.07)'; for(var yy=3;yy<256;yy+=52) g.fillRect(0,yy,256,5);
+  if(mossy) for(var mm=0;mm<16;mm++) blob(g,Math.random()*256,200+Math.random()*56,12+Math.random()*22,'rgba(74,124,52,1)',.5);
+  var t=new THREE.CanvasTexture(cc[0]); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t;
+}
+function foliageTexture(){
+  var cc=cnv(128,128), g=cc[1]; g.fillStyle='#274d22'; g.fillRect(0,0,128,128);
+  for(var i=0;i<260;i++){ var sh=['#3d7031','#4d8a3c','#2c5a26','#67a34e','#8fbf6a'][i%5];
+    g.fillStyle=sh; g.globalAlpha=.5+Math.random()*.5; g.beginPath(); g.arc(Math.random()*128,Math.random()*128,3+Math.random()*7,0,7); g.fill(); }
+  g.globalAlpha=1; var t=new THREE.CanvasTexture(cc[0]); t.encoding=THREE.sRGBEncoding; return t;
+}
+function barkTexture(){
+  var cc=cnv(128,128), g=cc[1]; g.fillStyle='#4a3826'; g.fillRect(0,0,128,128);
+  for(var i=0;i<70;i++){ g.strokeStyle=i%2?'rgba(30,20,12,.6)':'rgba(122,94,62,.5)'; g.lineWidth=1+Math.random()*2.4;
+    var x=Math.random()*128; g.beginPath(); g.moveTo(x,0); g.lineTo(x+(Math.random()-.5)*14,128); g.stroke(); }
+  var t=new THREE.CanvasTexture(cc[0]); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.encoding=THREE.sRGBEncoding; return t;
+}
+var signTexCache={};
+function neonSignTexture(col){
+  if(signTexCache[col]) return signTexCache[col];
+  var cc=cnv(128,128), g=cc[1];
+  g.fillStyle='#07040f'; g.fillRect(0,0,128,128);
+  g.strokeStyle=col; g.lineWidth=5; g.shadowColor=col; g.shadowBlur=14; g.strokeRect(10,10,108,108);
+  g.fillStyle='#ffffff'; g.shadowColor='#ffffff';
+  g.beginPath(); g.moveTo(38,64); g.lineTo(60,44); g.lineTo(60,84); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(90,64); g.lineTo(68,44); g.lineTo(68,84); g.closePath(); g.fill();
+  g.shadowBlur=0; var t=new THREE.CanvasTexture(cc[0]); t.encoding=THREE.sRGBEncoding; signTexCache[col]=t; return t;
+}
+var stoneTexA=stoneTexture('#8a7f6a','#5d5546',true), stoneTexCold=stoneTexture('#7d838c','#4c525a',false), sandTexA=stoneTexture('#cfa96e','#a37f46',false);
+var folTex=foliageTexture(), barkTex=barkTexture();
+var facadeTexs=[facadeTexture('#16283d',['rgba(255,217,160,1)','rgba(155,232,255,1)'],null),facadeTexture('#101d2e',['rgba(155,232,255,1)','rgba(255,240,200,1)'],'rgba(34,211,238,.9)'),facadeTexture('#1a2436',['rgba(255,217,160,1)','rgba(140,200,255,1)'],null)];
+var neonFacadeTexs=[facadeTexture('#150a2a',['rgba(255,110,230,1)','rgba(90,230,255,1)'],'rgba(217,70,239,.95)'),facadeTexture('#0a1428',['rgba(90,230,255,1)','rgba(255,110,230,1)'],'rgba(34,211,238,.95)')];
+var blockMats=facadeTexs.map(function(t){ return new THREE.MeshStandardMaterial({map:t,roughness:.55,metalness:.25,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.34}); });
+var neonBlockMats=neonFacadeTexs.map(function(t){ return new THREE.MeshStandardMaterial({map:t,roughness:.5,metalness:.3,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.5}); });
+var EM={ stone:new THREE.MeshStandardMaterial({map:stoneTexA,bumpMap:stoneTexA,bumpScale:.8,roughness:.95}),
+  stoneCold:new THREE.MeshStandardMaterial({map:stoneTexCold,bumpMap:stoneTexCold,bumpScale:.8,roughness:.9}),
+  sandstone:new THREE.MeshStandardMaterial({map:sandTexA,bumpMap:sandTexA,bumpScale:.8,roughness:.95}),
+  rock:new THREE.MeshStandardMaterial({color:0x6e6a61,roughness:1,flatShading:true}),
+  rockCold:new THREE.MeshStandardMaterial({color:0x767c84,roughness:.95,flatShading:true}),
+  foliage:new THREE.MeshStandardMaterial({map:folTex,roughness:1,flatShading:true}),
+  pine:new THREE.MeshStandardMaterial({color:0x2c5a34,roughness:1,flatShading:true}),
+  bark:new THREE.MeshStandardMaterial({map:barkTex,roughness:1}),
+  snow:new THREE.MeshStandardMaterial({color:0xf2f7fc,roughness:.85}),
+  metal:new THREE.MeshStandardMaterial({color:0x39434e,roughness:.42,metalness:.75}),
+  metalDark:new THREE.MeshStandardMaterial({color:0x1c242e,roughness:.5,metalness:.7}),
+  dome:new THREE.MeshStandardMaterial({color:0xb9c0c7,roughness:.35,metalness:.55}),
+  gold:new THREE.MeshStandardMaterial({color:0xc9a24a,roughness:.35,metalness:.8}),
+  vine:new THREE.MeshStandardMaterial({color:0x3d7031,roughness:1}),
+  water:new THREE.MeshBasicMaterial({color:0xbfeaff,transparent:true,opacity:.45,depthWrite:false}),
+  ice:new THREE.MeshStandardMaterial({color:0xd9f2ff,roughness:.15,metalness:.2,transparent:true,opacity:.85}) };
+/* animated waterfall sheet — vertical foam streaks on a scrolling canvas
+   texture, so the jungle ruins and sky islands pour real moving water */
+function waterfallTexture(){
+  var cc=cnv(128,256), g=cc[1];
+  g.fillStyle='rgba(190,228,248,.30)'; g.fillRect(0,0,128,256);
+  for(var i=0;i<70;i++){ var x=Math.random()*128, w=1+Math.random()*3.4, l=40+Math.random()*150, y=Math.random()*256;
+    g.fillStyle='rgba(255,255,255,'+(.25+Math.random()*.55)+')'; g.fillRect(x,y,w,l); }
+  for(var f=0;f<26;f++) blob(g,Math.random()*128,Math.random()*256,6+Math.random()*12,'rgba(255,255,255,1)',.35);
+  var t=new THREE.CanvasTexture(cc[0]); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(1,1.6); return t;
+}
+var fallTex=waterfallTexture();
+var fallMat=new THREE.MeshBasicMaterial({map:fallTex,transparent:true,opacity:.78,side:THREE.DoubleSide,depthWrite:false});
+var GEO={ box:new THREE.BoxGeometry(1,1,1), cyl:new THREE.CylinderGeometry(1,1,1,12), cyl6:new THREE.CylinderGeometry(1,1,1,6),
+  cone:new THREE.ConeGeometry(1,1,10), sph:new THREE.SphereGeometry(1,12,9), ico:new THREE.IcosahedronGeometry(1,1),
+  dode:new THREE.DodecahedronGeometry(1,0), dome:new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI/2) };
+GEO.box.translate(0,.5,0); GEO.cyl.translate(0,.5,0); GEO.cyl6.translate(0,.5,0); GEO.cone.translate(0,.5,0);
+function part(parent,geo,mat,x,y,z,sx,sy,sz,rx,ry,rz,shadow){
+  var m=new THREE.Mesh(geo,mat); m.position.set(x||0,y||0,z||0); m.scale.set(sx||1,sy||1,sz||1);
+  if(rx||ry||rz) m.rotation.set(rx||0,ry||0,rz||0);
+  if(shadow!==false){ m.castShadow=true; m.receiveShadow=true; }
+  parent.add(m); return m;
+}
+function rnd(a,b){ return a+Math.random()*(b-a); }
+function buildBuilding(i,mats,neon){
+  var g=new THREE.Group(), w=rnd(3,5), d=rnd(3,5), h=rnd(6.5,15);
+  part(g,GEO.box,mats[i%mats.length],0,0,0,w,h,d);
+  part(g,GEO.box,EM.metalDark,0,h,0,w*.94,.5,d*.94);
+  part(g,GEO.box,EM.metal,-w*.22,h+.5,-d*.2,.5,rnd(.8,2),.5);
+  if(neon||i%2===0){ var sg=new THREE.Group();
+    var sm=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.7),new THREE.MeshBasicMaterial({map:neon? neonSignTexture(i%2?'#ff6ee6':'#22d3ee') : bowtieTexture(),transparent:false}));
+    sm.position.set(0,h*.62,d/2+.03); sg.add(sm);
+    var gl=makeGlow(neon? (i%2?0xff6ee6:0x22d3ee):0x38bdf8,3.6,.4); gl.position.copy(sm.position); gl.position.z+=.2; sg.add(gl);
+    g.add(sg); }
+  g.userData.face=true; return g;
+}
+function buildProp(kind,i){
+  var g=new THREE.Group();
+  if(kind==='temple'){
+    var h=rnd(3.6,7.5), broken=(i%3===2);
+    part(g,GEO.box,EM.stone,-1,-0.02,0,2,.55,2);
+    part(g,GEO.cyl,EM.stone,-.62,0.5,0,1.24,broken?h*.45:h,1.24);
+    part(g,GEO.box,EM.stone,-.78,h*.48,0,1.56,.32,1.56);
+    if(broken){ part(g,GEO.ico,EM.foliage,-.62,h*.45+.35,0,1.05,.5,1.05); part(g,GEO.box,EM.stone,.9,0,.7,1.1,.8,1.1,0,0,.5); }
+    else { part(g,GEO.box,EM.stone,-1,h,0,2,.5,2); part(g,GEO.box,EM.stone,-.8,h+.5,0,1.6,.4,1.6); part(g,GEO.ico,EM.foliage,-.8,h+.9,0,.9,.4,.9); }
+  } else if(kind==='city'){ return buildBuilding(i,blockMats,false);
+  } else if(kind==='neon'){ return buildBuilding(i,neonBlockMats,true);
+  } else if(kind==='tunnel'){
+    part(g,GEO.box,EM.metalDark,-1.8,0,0,3.6,rnd(4.5,6.5),1);
+    for(var v=0;v<3;v++) part(g,GEO.box,new THREE.MeshStandardMaterial({color:0x0b2436,emissive:0x22d3ee,emissiveIntensity:1.6,roughness:.4}),-1.5,1.1+v*1.3,.53,3,.14,.06,0,0,0,false);
+    part(g,GEO.cyl,EM.metal,-1.5,0,.6,.14,4.6,.14); part(g,GEO.cyl,EM.metal,1.5,0,.6,.14,4.6,.14);
+    g.userData.face=true;
+  } else if(kind==='jungle'){
+    if(i%2===0){ var th=rnd(3,4.4);
+      part(g,GEO.cyl,EM.bark,-.3,0,0,.62,th,.62,0,0,.06);
+      part(g,GEO.cyl,EM.bark,-.2,th*.8,0,.3,1.6,.3,0,0,.7);
+      part(g,GEO.ico,EM.foliage,-.4,th+.6,0,2.3,1.7,2.3); part(g,GEO.ico,EM.foliage,-1.6,th+.1,.4,1.6,1.3,1.6); part(g,GEO.ico,EM.foliage,.8,th+.2,-.4,1.7,1.4,1.7);
+      part(g,GEO.dode,EM.rock,-1.6,0,.9,.8,.6,.8); part(g,GEO.dode,EM.rock,1.2,0,-.8,.6,.45,.6);
+    } else {
+      part(g,GEO.box,EM.stone,-1.3,0,0,2.6,1.1,1.6,0,.1,0); part(g,GEO.box,EM.stone,-1.05,.95,.1,2.1,1,1.3,0,-.08,.03);
+      part(g,GEO.cyl,EM.stone,.35,1.8,0,.85,2.4,.85); part(g,GEO.box,EM.stone,-.35,4.1,0,1.5,.4,1.2);
+      part(g,GEO.box,EM.vine,.9,1.2,.75,.09,1.6,.05,0,0,.1,false); part(g,GEO.box,EM.vine,-.7,.9,.78,.08,1.2,.05,0,0,-.08,false);
+      part(g,GEO.ico,EM.foliage,-1,2.1,.4,1.1,.6,1.1);
+      var jwf=new THREE.Mesh(new THREE.PlaneGeometry(1.15,3.6),fallMat); jwf.position.set(1.85,1.1,-1); jwf.rotation.y=.45; g.add(jwf);
+      var jmist=makeGlow(0xeaf7ff,2,.32); jmist.position.set(1.85,-.5,-1); g.add(jmist);
+    }
+  } else if(kind==='sky'){
+    part(g,GEO.cone,EM.rock,-2.2,-3.6,0,4.4,3.6,4.4,Math.PI,0,0);
+    var top=part(g,GEO.cyl,EM.stone,-2.25,0,0,4.5,.55,4.5); top.material=EM.foliage;
+    part(g,GEO.cyl,EM.bark,-.35,.5,0,.34,1.7,.34); part(g,GEO.ico,EM.foliage,-.35,2.4,0,1.35,1.15,1.35);
+    if(i%2===0){ var wf=new THREE.Mesh(new THREE.PlaneGeometry(1.05,5.4),fallMat); wf.position.set(1.9,-2.2,.6); wf.rotation.y=.5; g.add(wf);
+      var mist=makeGlow(0xeaf7ff,2.2,.35); mist.position.set(1.9,-4.6,.6); g.add(mist); }
+    part(g,GEO.dode,EM.rock,-.6,-5.4,.8,.8,.9,.8);
+  } else if(kind==='snow'){
+    if(i%2===0){ var ph=rnd(3.6,5.4);
+      part(g,GEO.cyl,EM.bark,-.22,0,0,.44,1.1,.44);
+      for(var lv=0;lv<3;lv++){ var r=1.55-lv*.38, y=.8+lv*(ph*.26);
+        part(g,GEO.cone,EM.pine,-r,y,0,r*2,ph*.42,r*2);
+        part(g,GEO.cone,EM.snow,-r*.8,y+ph*.2,0,r*1.6,ph*.2,r*1.6); }
+      part(g,GEO.sph,EM.snow,-1.5,0,.8,.8,.35,.8);
+    } else {
+      part(g,GEO.cyl,EM.stoneCold,-1.55,0,0,3.1,4.6,3.1);
+      part(g,GEO.cyl,EM.stoneCold,-1.85,4.6,0,3.7,.55,3.7);
+      for(var bt=0;bt<6;bt++){ var a=bt/6*Math.PI*2; part(g,GEO.box,EM.stoneCold,Math.cos(a)*1.55-.22,5.15,Math.sin(a)*1.55-.22,.44,.5,.44); }
+      part(g,GEO.cyl,EM.snow,-1.8,5.6,0,3.6,.22,3.6);
+      for(var ic=0;ic<4;ic++) part(g,GEO.cone,EM.ice,-1.7+ic*.85,3.9,-1.55,.17,.85,.17,Math.PI,0,0,false);
+      part(g,GEO.sph,EM.snow,-2.6,0,1.4,1,.5,1);
+    }
+  } else if(kind==='desert'){
+    if(i%3===0){ var ch2=rnd(4.5,7); part(g,GEO.box,EM.sandstone,-.9,0,0,1.8,.6,1.8);
+      part(g,GEO.cyl6,EM.sandstone,-.55,0.6,0,1.1,ch2,1.1);
+      part(g,GEO.box,EM.sandstone,-.95,ch2+.6,0,1.9,.55,1.9); part(g,GEO.cone,EM.gold,-.45,ch2+1.15,0,.9,.7,.9,0,Math.PI/4,0);
+    } else if(i%3===1){ var oh=rnd(5,8.5); part(g,GEO.cyl6,EM.sandstone,-.5,0,0,1,oh,.55);
+      part(g,GEO.cone,EM.gold,-.28,oh,0,.55,.8,.55,0,Math.PI/4,0);
+      part(g,GEO.dode,EM.sandstone,1.1,0,.8,.9,.7,.9);
+    } else { part(g,GEO.dode,EM.sandstone,-1,0,0,1.6,1.2,1.6); part(g,GEO.dode,EM.sandstone,.6,0,.9,1,0.8,1);
+      part(g,GEO.cyl,EM.bark,1.2,0,-.6,.3,2.2,.3,0,0,.16); part(g,GEO.ico,EM.foliage,1.5,2.5,-.6,1.2,.8,1.2); }
+  } else if(kind==='moon'){
+    if(i%3===0){ part(g,GEO.cyl,EM.metalDark,-2,0,0,4,.7,4);
+      var dm=part(g,GEO.dome,EM.dome,-2,.7,0,2,1.7,2);
+      part(g,GEO.cyl,new THREE.MeshStandardMaterial({color:0x0b2436,emissive:0x7dd3fc,emissiveIntensity:1.5}),-2.02,1.05,0,2.04,.22,2.04,0,0,0,false);
+      part(g,GEO.cyl,EM.metal,-.3,2.3,0,.09,1.4,.09); part(g,GEO.sph,EM.dome,-.3,3.75,0,.3,.3,.3);
+    } else if(i%3===1){ part(g,GEO.cyl,EM.metal,-.14,0,0,.28,3.4,.28);
+      var dish=part(g,GEO.sph,EM.dome,0,3.6,0,1.15,.55,1.15,.9,0,-.5); dish.scale.z=1.15;
+      var bl2=makeGlow(0xff4d5e,1.1,.8); bl2.position.set(0,4.35,0); g.add(bl2);
+      part(g,GEO.box,EM.metalDark,-1.1,0,.9,1.6,.9,1.1);
+    } else { part(g,GEO.dode,EM.rockCold,-1.2,0,0,1.5,1.1,1.5); part(g,GEO.dode,EM.rockCold,.5,0,.7,1,.8,1); part(g,GEO.dode,EM.rockCold,-.2,0,-1.1,.7,.55,.7); }
+  }
+  return g;
+}
+var blocks=[];
+for(var bi=0;bi<22;bi++){
+  var bg3=new THREE.Group();
+  var side=bi%2?1:-1;
+  bg3.position.set(side*(8.5+Math.random()*6),0,-bi*11-Math.random()*6);
+  bg3.userData.side=side;
+  world.add(bg3); blocks.push(bg3);
+}
+function clearGroup(gr){ while(gr.children.length){ var ch=gr.children[0]; gr.remove(ch); if(ch.children&&ch.children.length) clearGroup(ch); } }
+/* ground-level detail scatter — small rocks, grass tufts, snow lumps and
+   debris hugging the track edges, so the verge reads as a real place
+   instead of an empty flat plane. Materials swap with the zone. */
+var SCATTER_STONE={temple:'rock',jungle:'rock',city:'rockCold',tunnel:'metalDark',sky:'rock',snow:'snow',desert:'sandstone',neon:'rockCold',moon:'rockCold'};
+var SCATTER_TUFT={temple:'foliage',jungle:'foliage',city:'foliage',tunnel:null,sky:'foliage',snow:'snow',desert:'sandstone',neon:'foliage',moon:null};
+var scatter=[];
+for(var sci=0;sci<44;sci++){
+  var scm=new THREE.Mesh(sci%2? GEO.ico : GEO.cone,new THREE.MeshStandardMaterial({color:0x777777,roughness:1}));
+  var scSide=sci%2?1:-1, scTuft=(sci%3!==0);
+  scm.scale.set(.22+Math.random()*.4,.2+Math.random()*.34,.22+Math.random()*.4);
+  scm.position.set(scSide*(4.95+Math.random()*1.7),scTuft? .02 : .05,-sci*5.6-Math.random()*4);
+  scm.rotation.y=Math.random()*Math.PI*2;
+  scm.castShadow=true; scm.receiveShadow=true;
+  scm.userData={tuft:scTuft,side:scSide};
+  world.add(scm); scatter.push(scm);
+}
+function applyScatter(kind){
+  var sm=SCATTER_STONE[kind], tm=SCATTER_TUFT[kind];
+  scatter.forEach(function(m){
+    if(m.userData.tuft){ m.visible=!!tm; if(tm) m.material=EM[tm]; }
+    else m.material=EM[sm];
+  });
+}
+/* floating protocol nodes */
+var nodes=[];
+for(var ni=0;ni<10;ni++){
+  var nm=new THREE.Mesh(new THREE.OctahedronGeometry(.5),new THREE.MeshStandardMaterial({color:0x1a1200,emissive:0xf5b301,emissiveIntensity:1.4,roughness:.3,metalness:.4}));
+  nm.position.set((ni%2?1:-1)*(5.6+Math.random()*2),3.4+Math.random()*2.6,-ni*13-6);
+  world.add(nm); nodes.push(nm);
+}
+/* distant arch gates */
+var arches=[];
+var archMat=new THREE.MeshStandardMaterial({color:0x1c1503,emissive:0xf5b301,emissiveIntensity:.55,roughness:.35,metalness:.7});
+for(var ai=0;ai<5;ai++){
+  var ag=new THREE.Group();
+  var p1=new THREE.Mesh(new THREE.BoxGeometry(.4,6.4,.4),archMat); p1.position.set(-4.4,3.2,0);
+  var p2=p1.clone(); p2.position.x=4.4;
+  var top=new THREE.Mesh(new THREE.BoxGeometry(9.2,.5,.5),archMat); top.position.y=6.4;
+  ag.add(p1); ag.add(p2); ag.add(top); ag.position.z=-ai*46-24; world.add(ag); arches.push(ag);
+}
+
+/* ================= TAPEOUT BANNERS (white bowtie, from the theme art) ================= */
+function bowtieTexture(){
+  var c=document.createElement('canvas'); c.width=128; c.height=160; var g=c.getContext('2d');
+  g.fillStyle='#0d2f7a'; g.fillRect(0,0,128,160);
+  g.strokeStyle='rgba(147,197,253,.7)'; g.lineWidth=4; g.strokeRect(7,7,114,146);
+  g.fillStyle='#ffffff'; g.shadowColor='#7dd3fc'; g.shadowBlur=10;
+  g.beginPath(); g.moveTo(26,80); g.lineTo(56,54); g.lineTo(56,106); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(102,80); g.lineTo(72,54); g.lineTo(72,106); g.closePath(); g.fill();
+  var t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; return t;
+}
+var banners=[];
+var bannerMat=new THREE.MeshBasicMaterial({map:bowtieTexture(),side:THREE.DoubleSide});
+var postMat=new THREE.MeshStandardMaterial({color:0x5a4632,roughness:.85});
+for(var bni=0;bni<10;bni++){
+  var bg2=new THREE.Group(); var bside=bni%2?1:-1;
+  var post=new THREE.Mesh(new THREE.BoxGeometry(.18,3.8,.18),postMat); post.position.y=1.9; bg2.add(post);
+  var bp=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.9),bannerMat); bp.position.set(-bside*.85,2.65,0); bg2.add(bp);
+  bg2.userData.side=bside; bg2.position.set(bside*4.9,0,-bni*24-8);
+  world.add(bg2); banners.push(bg2);
+}
+/* ================= TUNNEL RINGS (neon tunnel zone) ================= */
+var rings=new THREE.Group(); world.add(rings);
+var ringMat=new THREE.MeshStandardMaterial({color:0x171204,emissive:0xf5b301,emissiveIntensity:.85,roughness:.4,metalness:.6});
+for(var ri=0;ri<6;ri++){
+  var rg=new THREE.Group();
+  var rp1=new THREE.Mesh(new THREE.BoxGeometry(.5,8.4,.5),ringMat); rp1.position.set(-5.7,4.2,0);
+  var rp2=rp1.clone(); rp2.position.x=5.7;
+  var rt=new THREE.Mesh(new THREE.BoxGeometry(11.9,.6,.6),ringMat); rt.position.y=8.4;
+  rg.add(rp1); rg.add(rp2); rg.add(rt); rg.position.z=-ri*22-10; rings.add(rg);
+}
+rings.visible=false;
+/* ================= STARS & MOON (dark zones) ================= */
+var starPos=new Float32Array(350*3);
+for(var si=0;si<350;si++){ starPos[si*3]=(Math.random()-.5)*320; starPos[si*3+1]=12+Math.random()*110; starPos[si*3+2]=40-Math.random()*220; }
+var starGeo=new THREE.BufferGeometry(); starGeo.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+var starMat=new THREE.PointsMaterial({color:0xcfe8ff,size:1.5,transparent:true,opacity:0});
+var stars=new THREE.Points(starGeo,starMat); stars.visible=false; scene.add(stars);
+var moonBall=new THREE.Mesh(new THREE.SphereGeometry(9,24,18),new THREE.MeshBasicMaterial({color:0xe6eefc}));
+moonBall.position.set(-40,32,-150); moonBall.visible=false; scene.add(moonBall);
+/* ================= ATMOSPHERE — weather, clouds, horizon light =================
+   Rain streaks in the wet cities, falling snow, desert dust, jungle spores —
+   one particle field whose look each world sets. Plus drifting cloud
+   billboards and a soft horizon glow so the distance feels like a place. */
+function cloudTexture(){
+  var cc=cnv(256,128), g=cc[1];
+  [[70,80,46],[120,66,58],[180,78,48],[100,88,40],[155,90,42],[128,58,36]].forEach(function(b){ blob(g,b[0],b[1],b[2],'rgba(255,255,255,1)',.55); });
+  var t=new THREE.CanvasTexture(cc[0]); return t;
+}
+var cloudMat=new THREE.SpriteMaterial({map:cloudTexture(),transparent:true,opacity:.4,depthWrite:false,color:0xeaf3fa});
+var clouds=[];
+for(var cli=0;cli<12;cli++){
+  var cs=new THREE.Sprite(cloudMat); var csc=16+Math.random()*22;
+  cs.scale.set(csc,csc*.45,1);
+  cs.position.set((Math.random()-.5)*150,15+Math.random()*20,-30-Math.random()*100);
+  cs.userData.v=.4+Math.random()*.8; scene.add(cs); clouds.push(cs);
+}
+var horizonGlow=makeGlow(0xf5b301,120,.22); horizonGlow.scale.set(150,44,1); horizonGlow.position.set(0,9,-112); scene.add(horizonGlow);
+/* a real sun in the sky — soft halo + bright core, tinted and faded per
+   world (full in the desert / sky, gone inside the tunnel) */
+var sunHalo=makeGlow(0xfff2cf,46,.5); sunHalo.position.set(30,34,-108); scene.add(sunHalo);
+var sunCore=makeGlow(0xffffff,13,.85); sunCore.position.set(30,34,-108); scene.add(sunCore);
+var weatherCount=420, weatherPos=new Float32Array(weatherCount*3), weatherMode='none';
+for(var wi=0;wi<weatherCount;wi++){ weatherPos[wi*3]=(Math.random()-.5)*44; weatherPos[wi*3+1]=Math.random()*15; weatherPos[wi*3+2]=12-Math.random()*130; }
+var weatherGeo=new THREE.BufferGeometry(); weatherGeo.setAttribute('position',new THREE.BufferAttribute(weatherPos,3));
+var weatherMat=new THREE.PointsMaterial({map:glowTex,color:0xbfdcff,size:.3,transparent:true,opacity:0,depthWrite:false});
+var weather=new THREE.Points(weatherGeo,weatherMat); world.add(weather);
+var WEATHER_STYLE={ none:{o:0}, rain:{c:0x9fd0ff,s:.34,o:.55}, snow:{c:0xffffff,s:.5,o:.85}, dust:{c:0xe8cf9a,s:.42,o:.4}, spores:{c:0xa8ffc9,s:.4,o:.5}, ash:{c:0xcfe0ee,s:.3,o:.3} };
+var weatherTargetO=0;
+function setWeather(mode){
+  /* the mode (fall speed / drift in the loop) switches at once, but the
+     density only ever drifts toward weatherTargetO in updateZoneFx — rain
+     or snow gathers gradually as you travel into a wet world, and thins
+     out just as gradually as you leave it */
+  weatherMode=mode; var st=WEATHER_STYLE[mode]||WEATHER_STYLE.none;
+  if(st.c) weatherMat.color.set(st.c); if(st.s) weatherMat.size=st.s;
+  weatherTargetO=st.o||0; weather.visible=true;
+}
+
+/* ================= THEMED ZONES ================= */
+function gBox(w,h,d){ var g=new THREE.BoxGeometry(w,h,d); g.translate(0,h/2,0); return g; }
+function gCone(r,h,seg){ var g=new THREE.ConeGeometry(r,h,seg||10); g.translate(0,h/2,0); return g; }
+function gIsland(){ var g=new THREE.ConeGeometry(1,1.8,7); g.rotateX(Math.PI); g.translate(0,-.9,0); return g; }
+function gDome(r){ return new THREE.SphereGeometry(r,14,10,0,Math.PI*2,0,Math.PI/2); }
+function stdMat(color,rough,emis,eint){ var m=new THREE.MeshStandardMaterial({color:color,roughness:rough==null?.85:rough,metalness:.05}); if(emis){ m.emissive=new THREE.Color(emis); m.emissiveIntensity=eint||1; } return m; }
+/* wx = weather · clouds = cloud cover · puddle = standing-water amount */
+var ZONES=[
+  {name:'ANCIENT TEMPLE',  prop:'temple', img:'assets/zone-temple.jpg', sky:0x2f6fb8, fog:0xa8cdea, fogNear:42, fogFar:118, track:0xb7ab90, ground:0x51724a, accent:0x38bdf8, sun:0xfff2cf, sunI:1.15, hemiI:.8,  stars:0,   wx:'dust', clouds:.35, puddle:.35, sunVis:.9},
+  {name:'TAPEOUT CITY',    prop:'city', img:'assets/zone-city.jpg',   sky:0x2b6cb8, fog:0x9fc4e8, fogNear:42, fogFar:118, track:0x8d99a8, ground:0x2c3e50, accent:0x38bdf8, sun:0xfff6da, sunI:1.1,  hemiI:.75, stars:.12, wx:'rain', clouds:.4,  puddle:1, sunVis:.75},
+  {name:'NEON TUNNEL',     prop:'tunnel', img:'assets/zone-tunnel.jpg', sky:0x020610, fog:0x04101f, fogNear:6,  fogFar:52,  track:0x5a6c80, ground:0x0a1420, accent:0x22d3ee, sun:0x88aaff, sunI:.35, hemiI:.3,  stars:0,   wx:'none', clouds:0,   puddle:.7, sunVis:0},
+  {name:'JUNGLE RUINS',    prop:'jungle', img:'assets/zone-jungle.jpg', sky:0x2e7d6b, fog:0xa9d6b8, fogNear:40, fogFar:112, track:0xa5977c, ground:0x2e5d33, accent:0x38e08a, sun:0xfff6d8, sunI:1.1,  hemiI:.85, stars:0,   wx:'spores', clouds:.35, puddle:.4, sunVis:.85},
+  {name:'SKY ISLANDS',     prop:'sky', img:'assets/zone-sky.jpg',    sky:0x4a90d9, fog:0xcfe8ff, fogNear:48, fogFar:140, track:0x9aa7b4, ground:0xe8f3fb, accent:0x38bdf8, sun:0xffffff, sunI:1.2,  hemiI:.9,  stars:0,   wx:'none', clouds:.7,  puddle:.25, sunVis:1},
+  {name:'SNOW TRACK',      prop:'snow', img:'assets/zone-snow.jpg',   sky:0x7fb2e0, fog:0xdcecf7, fogNear:40, fogFar:115, track:0xdfe7ee, ground:0xeef4fa, accent:0x38bdf8, sun:0xffffff, sunI:1.05, hemiI:.85, stars:0,   wx:'snow', clouds:.45, puddle:.3, sunVis:.8},
+  {name:'DESERT TEMPLE',   prop:'desert', img:'assets/zone-desert.jpg', sky:0x5aa7dd, fog:0xf2dcae, fogNear:42, fogFar:120, track:0xd9bd85, ground:0xe3c188, accent:0x38bdf8, sun:0xffe9b0, sunI:1.25, hemiI:.8,  stars:0,   wx:'dust', clouds:.2,  puddle:0, sunVis:1},
+  {name:'NEON CITY NIGHTS',prop:'neon', img:'assets/zone-neon.jpg',   sky:0x0b0620, fog:0x1c0b38, fogNear:30, fogFar:105, track:0x6a5a9e, ground:0x120826, accent:0xd946ef, sun:0xb18cff, sunI:.5,  hemiI:.45, stars:.5,  wx:'rain', clouds:.25, puddle:1, sunVis:.12},
+  {name:'MOON BASE',       prop:'moon', img:'assets/zone-moon.jpg',   sky:0x020409, fog:0x0a1220, fogNear:34, fogFar:110, track:0x8b939c, ground:0x565e66, accent:0x7dd3fc, sun:0xdfe9ff, sunI:.7,  hemiI:.4,  stars:.95, wx:'ash', clouds:0,   puddle:.12, sunVis:.45}
+];
+var zi=0, zoneStart=0;
+var ZT={sky:new THREE.Color(),fog:new THREE.Color(),track:new THREE.Color(),ground:new THREE.Color(),accent:new THREE.Color(),sun:new THREE.Color(),sil:new THREE.Color(),fogNear:42,fogFar:118,sunI:1.15,hemiI:.75,stars:0,clouds:.75,puddle:.5,sunVis:1};
+function setZoneTargets(z){ ZT.sky.set(z.sky); ZT.fog.set(z.fog); ZT.track.set(z.track); ZT.ground.set(z.ground); ZT.accent.set(z.accent); ZT.sun.set(z.sun); ZT.sil.set(z.fog).multiplyScalar(.42); ZT.fogNear=z.fogNear; ZT.fogFar=z.fogFar; ZT.sunI=z.sunI; ZT.hemiI=z.hemiI; ZT.stars=z.stars; ZT.clouds=z.clouds; ZT.puddle=z.puddle; ZT.sunVis=z.sunVis; }
+var PARAPET_TEX={temple:'stone',jungle:'stone',snow:'stoneCold',city:'metal',tunnel:'metal',neon:'metal',moon:'metal',desert:'sandstone',sky:'stoneCold'};
+function parapetTexFor(kind){ return PARAPET_TEX[kind]==='stone'? stoneTexA : PARAPET_TEX[kind]==='stoneCold'? stoneTexCold : PARAPET_TEX[kind]==='sandstone'? sandTexA : null; }
+function applyParapet(mat,kind){ mat.map=parapetTexFor(kind); mat.color.set(PARAPET_TEX[kind]==='metal'? 0x4a5560 : 0xffffff); mat.bumpMap=mat.map; mat.needsUpdate=true; }
+/* point the BASE surfaces (track, ground, panorama, skyline, parapets,
+   junction-road material) at one zone — used only when a blend completes
+   (the overlays have already faded the new surfaces in, so this is hidden)
+   and at reset, never as a visible mid-run swap */
+function applyZoneSurfaces(idx){
+  var z=ZONES[idx], kind=z.prop;
+  backdropMat.map=backdropTex[idx]; backdropMat.needsUpdate=true;
+  silMat.map=silhouetteTexture(kind); silMat.needsUpdate=true;
+  silMesh.visible=(kind!=='tunnel');
+  trackTex=trackTexs[kind]; track.material.map=trackTex; track.material.bumpMap=trackTex; track.material.needsUpdate=true;
+  ground.material.map=groundTexs[kind]; ground.material.bumpMap=groundTexs[kind]; ground.material.needsUpdate=true;
+  var ct=trackTex.clone(); ct.needsUpdate=true; ct.wrapS=ct.wrapT=THREE.RepeatWrapping; ct.repeat.set(14,1); crossMat.map=ct; crossMat.needsUpdate=true;
+  applyParapet(parapetMat,kind);
+  rings.visible=(kind==='tunnel');
+  moonBall.visible=(kind==='moon'); moonBall.material.transparent=true; moonBall.material.opacity=1;
+}
+function rebuildBlock(b,kind,i){
+  clearGroup(b);
+  var p=buildProp(kind,i); b.add(p);
+  b.userData.face=!!p.userData.face; b.userData.kind=kind;
+  var side=b.position.x<0?-1:1;
+  b.rotation.y=p.userData.face? (side<0? Math.PI/2 : -Math.PI/2) : Math.random()*Math.PI*2;
+  b.position.y= kind==='sky'? 1.5+Math.random()*6.5 : 0;
+}
+function scatterKindFor(m,kind){
+  if(m.userData.tuft){ var tm=SCATTER_TUFT[kind]; m.visible=!!tm; if(tm) m.material=EM[tm]; }
+  else m.material=EM[SCATTER_STONE[kind]];
+}
+/* full instant zone set — first load and run reset only, where a hard set
+   is correct because nothing is mid-blend. Scenery is themed by where it
+   sits along the run (its passing distance), which is what makes the
+   gradual in-run morph work: far scenery already belongs to the next
+   world before the runner ever reaches the border. */
+function applyZoneInstant(idx){
+  var z=ZONES[idx];
+  setZoneTargets(z);
+  applyZoneSurfaces(idx);
+  setWeather(z.wx); weatherMat.opacity=weatherTargetO; weather.visible=weatherTargetO>.02;
+  blocks.forEach(function(b,i){ rebuildBlock(b,ZONES[zoneIdxAt(-b.position.z)].prop,i); });
+  scatter.forEach(function(m){ scatterKindFor(m,ZONES[zoneIdxAt(-m.position.z)].prop); });
+  hideZoneOverlays();
+}
+function snapZoneFx(){
+  scene.background.copy(ZT.sky); scene.fog.color.copy(ZT.fog); scene.fog.near=ZT.fogNear; scene.fog.far=ZT.fogFar;
+  track.material.color.copy(ZT.track); ground.material.color.copy(ZT.ground);
+  laneMat.color.copy(ZT.accent); archMat.emissive.copy(ZT.accent); railMat.emissive.copy(ZT.accent);
+  sun.color.copy(ZT.sun); sun.intensity=ZT.sunI; hemi.intensity=ZT.hemiI; starMat.opacity=ZT.stars; stars.visible=ZT.stars>.02;
+  cloudMat.opacity=ZT.clouds*.6; puddleMat.opacity=.88*ZT.puddle; puddleStreakMat.opacity=.3*ZT.puddle;
+  sunHalo.material.color.copy(ZT.sun); sunHalo.material.opacity=.5*ZT.sunVis; sunCore.material.opacity=.85*ZT.sunVis; sunHalo.visible=sunCore.visible=ZT.sunVis>.02;
+  silMat.color.copy(ZT.sil); horizonGlow.material.color.copy(ZT.accent); streakMat.color.copy(ZT.accent); sheenMat.color.copy(ZT.accent); sparks.material.color.copy(ZT.accent);
+}
+function updateZoneFx(dt){
+  /* slow ease (~3s to settle) so light, fog and colour drift into the new
+     world gradually — never a hard cut or a flash */
+  var k=1-Math.exp(-1.05*dt);
+  scene.background.lerp(ZT.sky,k); scene.fog.color.lerp(ZT.fog,k);
+  scene.fog.near+=(ZT.fogNear-scene.fog.near)*k; scene.fog.far+=(ZT.fogFar-scene.fog.far)*k;
+  track.material.color.lerp(ZT.track,k); ground.material.color.lerp(ZT.ground,k);
+  crossMat.color.copy(track.material.color);
+  laneMat.color.lerp(ZT.accent,k); archMat.emissive.lerp(ZT.accent,k); railMat.emissive.lerp(ZT.accent,k);
+  lampGlowMat.color.lerp(ZT.accent,k); streakMat.color.lerp(ZT.accent,k); sheenMat.color.lerp(ZT.accent,k);
+  horizonGlow.material.color.lerp(ZT.accent,k);
+  sparks.material.color.lerp(ZT.accent,k);
+  silMat.color.lerp(ZT.sil,k);
+  cloudMat.opacity+=(ZT.clouds*.6-cloudMat.opacity)*k;
+  sunHalo.material.color.lerp(ZT.sun,k);
+  sunHalo.material.opacity+=(.5*ZT.sunVis-sunHalo.material.opacity)*k;
+  sunCore.material.opacity+=(.85*ZT.sunVis-sunCore.material.opacity)*k;
+  sunHalo.visible=sunCore.visible=sunHalo.material.opacity>.02;
+  puddleMat.opacity+=(.88*ZT.puddle-puddleMat.opacity)*k; puddleStreakMat.opacity+=(.3*ZT.puddle-puddleStreakMat.opacity)*k;
+  puddles.forEach(function(p){ p.visible=puddleMat.opacity>.05; });
+  sun.color.lerp(ZT.sun,k); sun.intensity+=(ZT.sunI-sun.intensity)*k; hemi.intensity+=(ZT.hemiI-hemi.intensity)*k;
+  starMat.opacity+=(ZT.stars-starMat.opacity)*k; stars.visible=starMat.opacity>.02;
+  /* weather density drifts toward its target — never pops in or out */
+  weatherMat.opacity+=(weatherTargetO-weatherMat.opacity)*k;
+  weather.visible=weatherMat.opacity>.02||weatherTargetO>.02;
+  /* the blend overlays ride the same light as the base surfaces, so the
+     two layers are indistinguishable while they crossfade */
+  if(track2.visible) trackMat2.color.copy(track.material.color);
+  if(ground2.visible) groundMat2.color.copy(ground.material.color);
+  if(silMesh2.visible) silMat2.color.copy(silMat.color);
+}
+var zoneToastEl=document.getElementById('zoneToast'), zoneNameEl=document.getElementById('zoneName'), zoneToastTimer=null;
+function showZoneToast(){
+  zoneNameEl.textContent=ZONES[zi].name; zoneToastEl.classList.add('on');
+  if(zoneToastTimer) clearTimeout(zoneToastTimer);
+  zoneToastTimer=setTimeout(function(){ zoneToastEl.classList.remove('on'); },2300);
+}
+/* ================= GRADUAL ZONE MORPH — travelling, not fading =================
+   There is NO transition effect any more: no veil, no fade-to-anything, no
+   flash, no swap. The world changes the way a real landscape does as you
+   run into it, in three layers that all move at travel speed:
+   1) SCENERY — every prop and ground-scatter piece is themed by its
+      passing distance (the dist at which it will pass the runner, which
+      never changes while it travels). Pieces far ahead already belong to
+      the next world while near pieces still belong to this one, so the
+      border is a real place on the road: you watch the new land's
+      buildings, trees and ruins come toward you and the old land fall
+      behind. Pieces only ever rebuild off-screen, at recycle time.
+   2) SURFACES — over the last BLEND_DIST metres before a border, the next
+      world's track, ground, kerbs, panorama and skyline fade in as
+      overlays (opacity = smoothstep of the approach) while the light, sky,
+      fog and weather targets in updateZoneFx drift to the new world. At
+      the border the base surfaces quietly take over textures the overlays
+      have already fully shown — nothing visible changes at that instant.
+   3) LIGHT — sun, fog, accent and weather density are exponential drifts
+      (updateZoneFx), so they are still settling for a few seconds after
+      you cross, like your eyes adjusting to a new place. */
+var ZONE_LEN=380, BLEND_DIST=120;
+var zoneNext=-1, zoneBlend=0;
+function zoneIdxAt(d){ var n=Math.floor(d/ZONE_LEN)%ZONES.length; return n<0? n+ZONES.length : n; }
+function hideZoneOverlays(){
+  zoneNext=-1; zoneBlend=0;
+  trackMat2.opacity=0; groundMat2.opacity=0; backdropMat2.opacity=0; silMat2.opacity=0; parapetMat2.opacity=0;
+  track2.visible=false; ground2.visible=false; backdrop2.visible=false; silMesh2.visible=false;
+  parapetWalls2.forEach(function(w){ w.visible=false; });
+  nextTrackTex=null;
+}
+function startZoneBlend(){
+  zoneNext=(zi+1)%ZONES.length;
+  var nz=ZONES[zoneNext], nk=nz.prop;
+  setZoneTargets(nz);            /* light / sky / fog start drifting now */
+  setWeather(nz.wx);             /* weather density drifts with it */
+  nextTrackTex=trackTexs[nk];
+  trackMat2.map=nextTrackTex; trackMat2.bumpMap=nextTrackTex; trackMat2.color.copy(track.material.color); trackMat2.needsUpdate=true;
+  groundMat2.map=groundTexs[nk]; groundMat2.bumpMap=groundTexs[nk]; groundMat2.color.copy(ground.material.color); groundMat2.needsUpdate=true;
+  backdropMat2.map=backdropTex[zoneNext]; backdropMat2.needsUpdate=true;
+  silMat2.map=silhouetteTexture(nk); silMat2.color.copy(silMat.color); silMat2.needsUpdate=true;
+  applyParapet(parapetMat2,nk);
+  track2.visible=true; ground2.visible=true; backdrop2.visible=true;
+  silMesh2.visible=(nk!=='tunnel');
+  parapetWalls2.forEach(function(w){ w.visible=true; });
+  if(nk==='tunnel') rings.visible=true;
+  if(nk==='moon'){ moonBall.visible=true; moonBall.material.transparent=true; moonBall.material.opacity=0; }
+}
+function finalizeZoneBlend(){
+  zi=zoneNext;
+  applyZoneSurfaces(zi);         /* base takes over what overlays already show */
+  hideZoneOverlays();
+  zoneStart+=ZONE_LEN;
+  showZoneToast();
+}
+function updateZoneBlend(){
+  if(state!=='playing'){ return; }
+  var remain=(zoneStart+ZONE_LEN)-dist;
+  if(zoneNext<0){
+    if(remain<=BLEND_DIST) startZoneBlend();
+    else return;
+  }
+  var p=1-Math.max(0,remain)/BLEND_DIST; p=p*p*(3-2*p); /* smoothstep of the approach */
+  zoneBlend=p;
+  trackMat2.opacity=p; groundMat2.opacity=p*.97; backdropMat2.opacity=p; silMat2.opacity=p; parapetMat2.opacity=p;
+  if(nextTrackTex) nextTrackTex.offset.y=trackTex.offset.y;
+  var curProp=ZONES[zi].prop, nextProp=ZONES[zoneNext].prop;
+  if(nextProp==='moon') moonBall.material.opacity=p;
+  else if(curProp==='moon') moonBall.material.opacity=1-p;
+  if(remain<=0) finalizeZoneBlend();
+}
+/* ================= ZONE BACKDROPS — the actual theme pictures =================
+   Four huge panels box the runner in on every side. Each zone shows its own
+   panel from the theme art — stone temple with floating islands and blue
+   TapeOut banners, the TapeOut city billboard, the neon tunnel, jungle ruins
+   with waterfalls, sky islands, snow track, desert temple, neon city nights
+   and the moon base — as the world you run through, not just a colour wash. */
+var backdropMat=new THREE.MeshBasicMaterial({color:0xffffff,fog:false,toneMapped:false,side:THREE.BackSide,transparent:true,opacity:1,depthWrite:false});
+var backdropTex=[];
+ZONES.forEach(function(z){
+  var t=new THREE.TextureLoader().load(z.img); t.encoding=THREE.sRGBEncoding; t.wrapS=THREE.RepeatWrapping; t.repeat.set(2,1); t.anisotropy=8; backdropTex.push(t);
+});
+(function(){
+  /* one curved panorama wraps the world instead of four flat panels boxing
+     it in — the theme vista curves away at the edges like a real horizon */
+  var geo=new THREE.CylinderGeometry(118,118,86,40,1,true);
+  var p=new THREE.Mesh(geo,backdropMat);
+  p.position.set(0,30,0); p.renderOrder=-10; scene.add(p);
+})();
+/* the next world's panorama, on a cylinder a breath inside the current one —
+   it fades in over the old vista as the border approaches, so the horizon
+   itself travels from one real place into the next */
+var backdropMat2=new THREE.MeshBasicMaterial({color:0xffffff,fog:false,toneMapped:false,side:THREE.BackSide,transparent:true,opacity:0,depthWrite:false});
+var backdrop2=new THREE.Mesh(new THREE.CylinderGeometry(117,117,86,40,1,true),backdropMat2);
+backdrop2.position.set(0,30,0); backdrop2.renderOrder=-9; backdrop2.visible=false; scene.add(backdrop2);
+/* distant silhouette layer — mountains, skylines, pagodas and dunes drawn
+   per world, sitting between the 3D scenery and the panorama so the eye
+   reads real depth: near props, far skyline, sky. */
+var silCache={};
+function silhouetteTexture(kind){
+  if(silCache[kind]) return silCache[kind];
+  var cc=cnv(1024,256), g=cc[1];
+  g.clearRect(0,0,1024,256); g.fillStyle='#ffffff';
+  function rect(x,y,w,h){ g.fillRect(x,256-h,w,h); }
+  function tri(x,w,h){ g.beginPath(); g.moveTo(x,256); g.lineTo(x+w/2,256-h); g.lineTo(x+w,256); g.closePath(); g.fill(); }
+  var x=0;
+  if(kind==='city'||kind==='neon'){ while(x<1024){ var w=40+Math.random()*70, h=90+Math.random()*140; rect(x,0,w,h); if(Math.random()<.5) rect(x+w*.4,0,4,h+26); x+=w+6+Math.random()*20; } }
+  else if(kind==='temple'){ while(x<1024){ var tw=54+Math.random()*40; rect(x,0,tw,70);
+      for(var s=0;s<3;s++) rect(x-8+s*7,0,tw+16-s*14,86+s*26);
+      tri(x-14,tw+28,120); x+=tw+50+Math.random()*40; } }
+  else if(kind==='jungle'){ while(x<1024){ var jw=60+Math.random()*90; g.beginPath(); g.arc(x+jw/2,256,jw/2,Math.PI,0); g.fill();
+      if(Math.random()<.4){ rect(x+jw*.4,0,16,110); rect(x+jw*.4-8,0,32,14); } x+=jw+16; } }
+  else if(kind==='snow'){ while(x<1024){ var mw=180+Math.random()*160; tri(x,mw,120+Math.random()*110); x+=mw*.62; } }
+  else if(kind==='desert'){ tri(60,300,150); tri(420,220,105); for(var d2=0;d2<5;d2++){ g.beginPath(); g.arc(120+d2*200,300,120,Math.PI,Math.PI*1.5); g.fill(); } rect(880,0,26,120); rect(950,0,20,88); }
+  else if(kind==='sky'){ for(var f=0;f<9;f++){ var fx=Math.random()*960, fy=60+Math.random()*90, fw=50+Math.random()*70;
+      g.beginPath(); g.moveTo(fx,256-fy); g.lineTo(fx+fw,256-fy); g.lineTo(fx+fw/2,256-fy-26); g.closePath(); g.fill(); } }
+  else if(kind==='moon'){ while(x<1024){ var hw=140+Math.random()*120; g.beginPath(); g.arc(x+hw/2,256,hw/2,Math.PI,0); g.fill();
+      if(Math.random()<.35){ g.beginPath(); g.arc(x+hw*.3,190,20,0,7); g.fill(); } x+=hw*.7; } }
+  else if(kind==='tunnel'){ /* enclosed — no skyline */ }
+  var gr=g.createLinearGradient(0,120,0,256); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,.55)');
+  g.globalCompositeOperation='destination-out'; g.fillStyle=gr; g.fillRect(0,120,1024,136); g.globalCompositeOperation='source-over';
+  var t=new THREE.CanvasTexture(cc[0]); t.wrapS=THREE.RepeatWrapping; t.repeat.set(2,1); silCache[kind]=t; return t;
+}
+var silMat=new THREE.MeshBasicMaterial({transparent:true,fog:false,side:THREE.BackSide,depthWrite:false,color:0x44586c});
+var silMesh=new THREE.Mesh(new THREE.CylinderGeometry(98,98,52,40,1,true),silMat);
+silMesh.position.set(0,24,0); scene.add(silMesh);
+/* next world's skyline layer, fading in with the panorama during a blend */
+var silMat2=new THREE.MeshBasicMaterial({transparent:true,fog:false,side:THREE.BackSide,depthWrite:false,color:0x44586c,opacity:0});
+var silMesh2=new THREE.Mesh(new THREE.CylinderGeometry(97,97,52,40,1,true),silMat2);
+silMesh2.position.set(0,24,0); silMesh2.renderOrder=2; silMesh2.visible=false; scene.add(silMesh2);
+
+applyZoneInstant(0); snapZoneFx();
+
+/* ================= TURNS (left / right roads) ================= */
+var turnGate=null, turnInput=0, nextTurnAt=260, turnAnim=null, turnRoll=0, warnBlipT=0;
+/* Junction turns, Temple Run style: the runner must be CENTRED on the road
+   when the swing runs, because the world arcs around the point under the
+   runner. So a correct turn input is consumed as a turn ONLY (never as a
+   lane change) and immediately glides the runner to the centre lane; by the
+   time the gate reaches the junction the runner is centred, and the swing
+   is a clean 90° arc around them — the runner stays upright and facing
+   forward (no body yaw, no bank), the camera stays level behind them (no
+   roll, no sideways lead), the warning banner hides the instant the swing
+   starts, and the score keeps counting throughout. When the arc completes,
+   rebaseWorld folds the world back to the canonical frame and the gate is
+   removed, leaving a clean new straight road ahead. turnLeanSm / turnYaw /
+   turnRoll are kept at 0 — nothing tilts during a turn any more. */
+var turnLeanSm=0, turnYaw=0;
+var TURN_DUR=1.1;
+function smootherstep(p){ return p*p*p*(p*(p*6-15)+10); }
+var turnWarnEl=document.getElementById('turnWarn');
+function showTurnWarn(dir){
+  document.getElementById('turnArrow').textContent=dir<0?'◀':'▶';
+  document.getElementById('turnText').textContent=dir<0?'TURN LEFT!':'TURN RIGHT!';
+  turnWarnEl.classList.add('on');
+}
+function hideTurnWarn(){ turnWarnEl.classList.remove('on'); }
+var arrowTex=null;
+function makeArrowTexture(){
+  var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
+  g.strokeStyle='#ffd84d'; g.lineWidth=30; g.lineCap='round'; g.lineJoin='round';
+  g.shadowColor='#f5b301'; g.shadowBlur=16;
+  for(var i=0;i<2;i++){ var x=96+i*72; g.beginPath(); g.moveTo(x,56); g.lineTo(x-54,128); g.lineTo(x,200); g.stroke(); }
+  var t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; return t;
+}
+function makeTurnGate(dir){
+  if(!arrowTex) arrowTex=makeArrowTexture();
+  var g=new THREE.Group();
+  /* the straight road ends at a glowing gold wall — you MUST turn */
+  var wall=new THREE.Mesh(new THREE.BoxGeometry(11.5,6.4,.6),new THREE.MeshStandardMaterial({color:0x3a2a05,emissive:0xf5b301,emissiveIntensity:.4,roughness:.5,metalness:.4}));
+  wall.position.set(0,3.2,-7); g.add(wall);
+  var wallSign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),new THREE.MeshBasicMaterial({map:arrowTex,transparent:true,side:THREE.DoubleSide}));
+  wallSign.position.set(0,3.4,-6.6); if(dir>0) wallSign.scale.x=-1; g.add(wallSign);
+  /* the branching side road */
+  var cross=new THREE.Mesh(new THREE.PlaneGeometry(120,11.5),crossMat);
+  cross.rotation.x=-Math.PI/2; cross.position.set(dir*57,.015,0); g.add(cross);
+  var crossEdge=new THREE.Mesh(new THREE.BoxGeometry(120,.06,.14),laneMat);
+  crossEdge.position.set(dir*57,.03,5.6); g.add(crossEdge);
+  var crossEdge2=crossEdge.clone(); crossEdge2.position.z=-5.6; g.add(crossEdge2);
+  /* floor arrow on the main track pointing the way */
+  var floorArrow=new THREE.Mesh(new THREE.PlaneGeometry(4.4,4.4),new THREE.MeshBasicMaterial({map:arrowTex,transparent:true,side:THREE.DoubleSide}));
+  floorArrow.rotation.x=-Math.PI/2; floorArrow.position.set(dir*1.2,.03,-1); if(dir>0) floorArrow.scale.x=-1; g.add(floorArrow);
+  /* gold corner pillars */
+  var pilMat=new THREE.MeshStandardMaterial({color:0x2a2008,emissive:0xf5b301,emissiveIntensity:.8,roughness:.4,metalness:.5});
+  var cp1=new THREE.Mesh(new THREE.BoxGeometry(.5,5,.5),pilMat); cp1.position.set(dir*5.9,2.5,0); g.add(cp1);
+  var cp2=cp1.clone(); cp2.position.x=-dir*5.9; g.add(cp2);
+  g.userData={kind:'turn',dir:dir,resolved:false,warned:false};
+  return g;
+}
+
+/* ================= PLAYER — realistic 2D artwork runner =================
+   NO 3D model and NO primitive shapes: every runner is the character's own
+   full back-view sheet artwork (assets/<id>-back.png — the detailed cut-out
+   from their character sheet: realistic human proportions, detailed hair,
+   face, fabric texture, seams and shading exactly as drawn), cut into
+   articulated pieces — head, torso, upper arms, forearms, thighs, shins
+   and coat / robe tails — hinged at the real joints from the sheet (CHARS
+   bp data: shoulder / elbow / hip / knee pivots). The pieces live inside
+   the 3D world, so the runner gets true perspective, the zone lighting
+   shades each piece as it swings, and layered depth keeps it from reading
+   as a flat cut-out: every piece carries a dark offset backing (fake
+   thickness / cast edge), the limbs sit at staggered depths, a soft
+   contact shadow grounds the feet, and a glow halo in the character's
+   own colour rims the silhouette. Seen from behind, full body head to
+   feet, with a natural run cycle: legs stride and flex at the knee, arms
+   pump against them with bent elbows, torso leans in and counter-rotates,
+   hips bob twice per stride, plus tucked-leg jumps and a low slide. */
+var player=null, parts={}, shadowBlob=null, playerToken=0;
+function mat3(color,rough,metal,emis,eint){
+  var m=new THREE.MeshStandardMaterial({color:color,roughness:rough==null?.55:rough,metalness:metal||0,envMapIntensity:.7});
+  if(emis){ m.emissive=new THREE.Color(emis); m.emissiveIntensity=eint==null?1.4:eint; } return m;
+}
+var mat=mat3; /* shared material helper also used by coins / obstacles below */
+/* cut one body piece out of the sheet artwork: rect and pivot are fractions
+   of the image; the returned group sits at the pivot, geometry pre-offset */
+function artworkPart(img,rect,pivot,W,H,z,tint){
+  var sx=Math.max(0,Math.round(rect[0]*img.width)), sy=Math.max(0,Math.round(rect[1]*img.height));
+  var sw=Math.max(2,Math.round((rect[2]-rect[0])*img.width)), sh=Math.max(2,Math.round((rect[3]-rect[1])*img.height));
+  var cv=document.createElement('canvas'); cv.width=sw; cv.height=sh;
+  cv.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,sw,sh);
+  var tex=new THREE.CanvasTexture(cv); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=4;
+  var geo=new THREE.PlaneGeometry((rect[2]-rect[0])*W,(rect[3]-rect[1])*H);
+  geo.translate(((rect[0]+rect[2])/2-pivot[0])*W,(pivot[1]-(rect[1]+rect[3])/2)*H,0);
+  var face=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.42,side:THREE.DoubleSide,roughness:.88,metalness:0}));
+  if(tint) face.material.color.setScalar(tint);
+  /* dark offset backing — gives every piece a visible edge / thickness and
+     a soft self-shadow, so the artwork reads as a solid person, not paper */
+  var back=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,color:0x0a0e15,transparent:true,opacity:.55,alphaTest:.42,side:THREE.DoubleSide}));
+  back.scale.set(1.05,1.035,1); back.position.z=-.016;
+  var g=new THREE.Group(); g.add(back); g.add(face); g.position.z=z||0;
+  return g;
+}
+function buildPlayer(cfg){
+  var token=++playerToken;
+  if(player){ scene.remove(player); player=null; }
+  parts={ready:false};
+  var pal=PALS[cfg.id]||PALS.blonskr;
+  if(playerGlow) playerGlow.color.set(pal.glow);
+  if(!shadowBlob){
+    shadowBlob=new THREE.Mesh(new THREE.CircleGeometry(.8,24),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.42}));
+    shadowBlob.rotation.x=-Math.PI/2; shadowBlob.position.y=.02; scene.add(shadowBlob);
+  }
+  new THREE.TextureLoader().load(cfg.back,function(tex){
+    if(token!==playerToken) return; /* a newer selection already replaced us */
+    var img=tex.image, bp=cfg.bp;
+    var H=1.94, W=H*img.width/img.height;
+    var hipWY=(1-bp.hipY)*H;
+    function wx(f){ return (f-.5)*W; }
+    player=new THREE.Group();
+    var rig=new THREE.Group(); player.add(rig);
+    var hips=new THREE.Group(); hips.position.y=hipWY; rig.add(hips);
+    parts.rig=rig; parts.hips=hips; parts.hipsBaseY=hipWY;
+    /* how far the hips must drop in a slide for THIS runner's shoes to skim
+       the track: derived from their own thigh / shin lengths at the slide
+       pose's leg angles (thighs 1.32 / 1.12 rad, shins net 1.22 / .90 rad),
+       less the rig's own -.10 slide dip and a small ground clearance. One
+       fixed drop for everyone left tall runners hovering and robe runners
+       sunk through the track. */
+    var thighLen=(bp.kneeY-bp.hipY)*H, shinLen=(1-bp.kneeY)*H;
+    var slideReach=(thighLen*(Math.cos(1.32)+Math.cos(1.12))+shinLen*(Math.cos(1.22)+Math.cos(.90)))/2;
+    parts.slideDrop=Math.max(.14,Math.min(.55,hipWY-.13-slideReach));
+    /* rim halo in the character's glow colour, behind the whole figure */
+    var halo=makeGlow(pal.glow,2.7,.26); halo.position.set(0,H*.52,-.12); rig.add(halo); parts.bowGlow=halo;
+    /* torso strip = the body between the two arm boxes (head included) */
+    var sx0=Math.max(0,bp.aL[1]-.045), sx1=Math.min(1,bp.aR[0]+.045);
+    var hasCoat=(pal.coat==='robe'||pal.coat==='cape'||pal.coat==='coat');
+    var torsoBot=hasCoat? Math.min(.965,Math.max(bp.hipY,bp.legTop)+.05) : bp.hipY+.035;
+    var elbowY=bp.shY+(bp.aBot-bp.shY)*.54;
+    /* ---- coat / robe / cape skirt: hangs from the hips, sways as its own
+       piece behind the legs, exactly the garment drawn on the sheet ---- */
+    if(hasCoat){
+      var coat=artworkPart(img,[Math.max(0,sx0-.07),bp.hipY-.03,Math.min(1,sx1+.07),Math.min(.96,bp.legTop+.21)],[.5,bp.hipY],W,H,.014,.96);
+      coat.position.set(0,0,0); hips.add(coat); parts.coat=coat;
+    }
+    /* ---- legs: thigh hinged at the hip, shin + shoe hinged at the knee ---- */
+    function buildLeg(box,side){
+      var cx=(box[0]+box[1])/2;
+      var hipG=new THREE.Group(); hipG.position.set(wx(cx),0,0); hips.add(hipG);
+      var thigh=artworkPart(img,[box[0],bp.hipY-.01,box[1],bp.kneeY+.015],[cx,bp.hipY],W,H,0,.97);
+      hipG.add(thigh);
+      var kneeG=new THREE.Group(); kneeG.position.set(0,-(bp.kneeY-bp.hipY)*H,-.004); hipG.add(kneeG);
+      var shin=artworkPart(img,[box[0]+.004,bp.kneeY-.015,box[1]-.004,1.0],[cx,bp.kneeY],W,H,0,.94);
+      kneeG.add(shin);
+      return {hip:hipG,knee:kneeG};
+    }
+    var lL=buildLeg(bp.lL,-1), lR=buildLeg(bp.lR,1);
+    parts.thighL=lL.hip; parts.shinL=lL.knee; parts.thighR=lR.hip; parts.shinR=lR.knee;
+    /* ---- torso group (leans / counter-rotates from the hips) ---- */
+    var torso=new THREE.Group(); torso.position.z=.03; hips.add(torso); parts.torso=torso;
+    var torsoMesh=artworkPart(img,[sx0,bp.shY-.03,sx1,torsoBot],[.5,bp.hipY],W,H,0,1);
+    torso.add(torsoMesh);
+    /* ---- head: its own piece, hinged at the neck (shoulder line) ---- */
+    var headG=new THREE.Group(); headG.position.set(0,(bp.hipY-bp.shY)*H,.004); torso.add(headG); parts.head=headG;
+    headG.add(artworkPart(img,[sx0,0,sx1,bp.shY+.04],[.5,bp.shY],W,H,0,1));
+    /* ---- arms: upper arm hinged at the shoulder pivot, forearm at the elbow ---- */
+    function buildArm(box,piv,side){
+      var cx=(box[0]+box[1])/2;
+      var shG=new THREE.Group(); shG.position.set(wx(piv[0]),(bp.hipY-piv[1])*H,-.006); torso.add(shG);
+      shG.add(artworkPart(img,[box[0],bp.shY-.03,box[1],elbowY+.012],piv,W,H,0,.97));
+      var elG=new THREE.Group(); elG.position.set((cx-piv[0])*W,-(elbowY-piv[1])*H,.004); shG.add(elG);
+      elG.add(artworkPart(img,[box[0],elbowY-.012,box[1],Math.min(1,bp.aBot+.03)],[cx,elbowY],W,H,0,.95));
+      shG.rotation.z=side*.07;
+      return {sh:shG,el:elG};
+    }
+    var aL=buildArm(bp.aL,bp.apL,-1), aR=buildArm(bp.aR,bp.apR,1);
+    parts.armL=aL.sh; parts.foreL=aL.el; parts.armR=aR.sh; parts.foreR=aR.el;
+    parts.bowtieMat=null; /* the glowing bowtie is part of the sheet artwork itself */
+    parts.ready=true;
+    player.position.set(0,0,0); scene.add(player);
+  });
+}
+buildPlayer(CHARS[0]);
+/* ease a body part's rotation toward a target pose by factor k — blends the
+   slide pose over the run / jump pose so nothing snaps */
+function lerpRot(o,x,y,z,k){ o.rotation.x+=(x-o.rotation.x)*k; o.rotation.y+=(y-o.rotation.y)*k; o.rotation.z+=(z-o.rotation.z)*k; }
+
+/* ================= COINS & OBSTACLES ================= */
+var coinTex=null;
+try{ coinTex=new THREE.TextureLoader().load('assets/coin.jpg'); }catch(e){}
+/* $BEM COIN — like the reference art: a near-black coin face with the maze T
+   burning bright yellow on it. The cap's emissive map is the coin art itself,
+   so the black stays black and only the T glows; the rim is dark antique gold. */
+var coinSideMat=new THREE.MeshStandardMaterial({color:0x2a1c00,roughness:.32,metalness:1,emissive:0x8a5a00,emissiveIntensity:.5,envMapIntensity:1.2});
+var coinCapMat=coinTex? new THREE.MeshStandardMaterial({map:coinTex,color:0xbfbfbf,roughness:.38,metalness:.6,emissive:0xffc21a,emissiveMap:coinTex,emissiveIntensity:1.15,envMapIntensity:1.1}) : coinSideMat;
+var coinGeo=new THREE.CylinderGeometry(.55,.55,.16,28);
+coinGeo.rotateX(Math.PI/2);
+function makeCoin(){
+  var grp=new THREE.Group();
+  var m=new THREE.Mesh(coinGeo,[coinSideMat,coinCapMat,coinCapMat]);
+  m.castShadow=true; grp.add(m);
+  var halo=makeGlow(0xffc233,2.9,.62); grp.add(halo);
+  var core=makeGlow(0xffe066,1.3,.5); grp.add(core);
+  grp.userData.spinMesh=m;
+  return grp;
+}
+var firewallMat=new THREE.MeshStandardMaterial({color:0x3d0a12,emissive:0xff2233,emissiveIntensity:.85,roughness:.5,metalness:.3});
+var firewallTrim=mat(0xff4d5e,.4,.3,0xff2233,1.2);
+var gateMat=new THREE.MeshStandardMaterial({color:0x0b2436,emissive:0x22d3ee,emissiveIntensity:.9,roughness:.45,metalness:.4});
+var blockMat=new THREE.MeshStandardMaterial({color:0x14273c,emissive:0x1d4ed8,emissiveIntensity:.35,roughness:.55,metalness:.45});
+var blockTrim=mat(0x38bdf8,.4,.4,0x0ea5e9,.9);
+function makeObstacle(kind,lane){
+  var g=new THREE.Group();
+  if(kind==='low'){ /* firewall barrier — JUMP */
+    var b=new THREE.Mesh(new THREE.BoxGeometry(1.9,.95,.35),firewallMat); b.position.y=.48; b.castShadow=true; g.add(b);
+    var t=new THREE.Mesh(new THREE.BoxGeometry(1.94,.1,.39),firewallTrim); t.position.y=.98; g.add(t);
+  } else if(kind==='high'){ /* laser gate — SLIDE under */
+    var p1=new THREE.Mesh(new THREE.BoxGeometry(.16,2.5,.3),gateMat); p1.position.set(-1,1.25,0); g.add(p1);
+    var p2=p1.clone(); p2.position.x=1; g.add(p2);
+    var bar=new THREE.Mesh(new THREE.BoxGeometry(2.16,.95,.3),gateMat); bar.position.y=2.05; bar.castShadow=true; g.add(bar);
+    var beam=new THREE.Mesh(new THREE.BoxGeometry(2.16,.08,.34),mat(0x22d3ee,.3,.3,0x22d3ee,2)); beam.position.y=1.55; g.add(beam);
+  } else { /* data block — DODGE (whole lane) */
+    var bl=new THREE.Mesh(new THREE.BoxGeometry(2,2.5,.9),blockMat); bl.position.y=1.25; bl.castShadow=true; g.add(bl);
+    var tr=new THREE.Mesh(new THREE.BoxGeometry(2.04,.14,.94),blockTrim); tr.position.y=2.2; g.add(tr);
+    var tr2=tr.clone(); tr2.position.y=.35; g.add(tr2);
+  }
+  g.position.set(LANES[lane],0,0);
+  g.userData={kind:kind,lane:lane,hit:false};
+  return g;
+}
+
+/* ================= GAME STATE ================= */
+var LANES=[-2.2,0,2.2];
+var state='menu'; /* menu | playing | paused | over */
+var lane=1, laneX=0, vy=0, py=0, jumping=false, slideT=0;
+/* slideAmt eases 0→1 into the slide pose and back out again, so the body
+   blends into the slide instead of snapping between poses */
+var slideAmt=0;
+/* smooth lane-change state: an eased .3s glide from laneFromX to the target
+   lane (ease-in-out cubic — no snap), plus a smoothed lateral velocity that
+   drives the body lean and the camera lead so both ease in and out too */
+var laneFromX=0, laneAnimT=1, prevLaneX=0, laneVelSm=0;
+var LANE_DUR=.3;
+function beginLaneChange(){ laneFromX=laneX; prevLaneX=laneX; laneAnimT=0; }
+var speed=0, dist=0, score=0, coinsGot=0, best=0, runTime=0;
+var spawnT=0, coinT=1.2, animT=0, runPhase=0;
+var obstacles=[], coinsArr=[];
+var clock=new THREE.Clock();
+
+var hud=document.getElementById('hud'), touchEl=document.getElementById('touch');
+var elScore=document.getElementById('hudScore'), elCoins=document.getElementById('hudCoins'), elBest=document.getElementById('hudBest');
+function show(id,on){ document.getElementById(id).classList.toggle('on',!!on); }
+function setScreens(){
+  show('selectScreen',state==='menu');
+  show('pauseScreen',state==='paused');
+  show('overScreen',state==='over');
+  hud.classList.toggle('on',state==='playing'||state==='paused');
+  touchEl.classList.toggle('on',state==='playing');
+}
+function clearEntities(){
+  obstacles.forEach(function(o){ world.remove(o); }); obstacles=[];
+  coinsArr.forEach(function(c){ world.remove(c); }); coinsArr=[];
+}
+function resetRun(){
+  clearEntities();
+  if(turnGate){ world.remove(turnGate); turnGate=null; }
+  turnAnim=null; turnRoll=0; turnLeanSm=0; turnYaw=0; turnInput=0; nextTurnAt=260; hideTurnWarn();
+  world.rotation.y=0;
+  zi=0; zoneStart=0; applyZoneInstant(0); snapZoneFx();
+  lane=1; laneX=0; laneFromX=0; laneAnimT=1; prevLaneX=0; laneVelSm=0; vy=0; py=0; jumping=false; slideT=0; slideAmt=0;
+  camera.position.set(0,4.6,7.3);
+  speed=17; dist=0; score=0; coinsGot=0; runTime=0; spawnT=1.1; coinT=.8;
+  if(player){ player.position.set(0,0,0); player.rotation.set(0,0,0); }
+  updateHud();
+}
+function updateHud(){
+  elScore.textContent=Math.floor(score);
+  elCoins.textContent=coinsGot;
+  elBest.textContent=Math.floor(best);
+}
+function startRun(){
+  audio(); resetRun(); state='playing'; setScreens(); showZoneToast(); startMusic(); blip(523,.09,'square',.1);
+  setTimeout(function(){ blip(784,.12,'square',.1); },90);
+}
+function gameOver(msg){
+  /* if the run ends mid-swing, finish the corner instantly and fold the
+     world back first, so the game-over scene never sits half-rotated */
+  if(turnAnim){ world.rotation.y=turnAnim.to; var gphi=turnAnim.to-turnAnim.from; turnAnim=null; turnYaw=0; turnLeanSm=0; turnRoll=0; if(player) player.rotation.y=0; rebaseWorld(gphi); }
+  state='over'; stopMusic(); hideTurnWarn(); best=Math.max(best,Math.floor(score));
+  document.getElementById('finalScore').textContent=Math.floor(score);
+  document.getElementById('finalCoins').textContent=coinsGot;
+  document.getElementById('finalBest').textContent=Math.floor(best);
+  document.getElementById('newBest').style.display=(Math.floor(score)>=Math.floor(best)&&score>0)?'block':'none';
+  document.getElementById('overWho').textContent=msg||(CHARS[selected].name+' hit an obstacle after '+Math.floor(dist)+' m.');
+  if(player){ player.rotation.x=-1.25; player.position.y=.25; }
+  blip(196,.35,'sawtooth',.14); setTimeout(function(){ blip(131,.45,'sawtooth',.12); },140);
+  setScreens();
+}
+function toMenu(){ state='menu'; stopMusic(); resetRun(); if(player){player.rotation.set(0,0,0);} setScreens(); }
+
+/* ================= ACTIONS ================= */
+/* glide the runner to the centre lane for a junction turn — the swing arcs
+   the world around the point under the runner, so being centred is what
+   keeps the runner in the middle of the road through the whole turn */
+function centreForTurn(){ if(lane!==1){ beginLaneChange(); lane=1; } }
+function moveLeft(){
+  if(state!=='playing'||turnAnim) return; /* no lane drift mid-swing */
+  if(turnGate&&!turnGate.userData.resolved&&turnGate.userData.dir===-1){ turnInput=-1; centreForTurn(); blip(520,.06,'square',.07); return; }
+  if(lane>0){ beginLaneChange(); lane--; blip(340,.05,'square',.06); }
+}
+function moveRight(){
+  if(state!=='playing'||turnAnim) return; /* no lane drift mid-swing */
+  if(turnGate&&!turnGate.userData.resolved&&turnGate.userData.dir===1){ turnInput=1; centreForTurn(); blip(520,.06,'square',.07); return; }
+  if(lane<2){ beginLaneChange(); lane++; blip(340,.05,'square',.06); }
+}
+function doJump(){
+  if(state!=='playing')return;
+  if(!jumping){ jumping=true; vy=9.6; slideT=0; blip(520,.09,'sine',.09); }
+}
+function doSlide(){
+  if(state!=='playing')return;
+  if(jumping){ vy=-16; }
+  slideT=.62; blip(240,.09,'sine',.08);
+}
+function togglePause(){
+  if(state==='playing'){ state='paused'; stopMusic(); setScreens(); }
+  else if(state==='paused'){ state='playing'; startMusic(); setScreens(); }
+}
+
+/* ================= SPAWNING ================= */
+function spawnPattern(){
+  var roll=Math.random();
+  if(roll<.30){ /* one full block, other lanes free */
+    var bl=Math.floor(Math.random()*3);
+    var o=makeObstacle('block',bl); o.position.z=-125; world.add(o); obstacles.push(o);
+  } else if(roll<.62){ /* low barrier in 1-2 lanes */
+    var lanes=[0,1,2].sort(function(){return Math.random()-.5;});
+    var n=Math.random()<.5?1:2;
+    for(var i=0;i<n;i++){ var o2=makeObstacle('low',lanes[i]); o2.position.z=-125; world.add(o2); obstacles.push(o2); }
+  } else if(roll<.88){ /* laser gate in 1-2 lanes */
+    var lanes2=[0,1,2].sort(function(){return Math.random()-.5;});
+    var n2=Math.random()<.55?1:2;
+    for(var j=0;j<n2;j++){ var o3=makeObstacle('high',lanes2[j]); o3.position.z=-125; world.add(o3); obstacles.push(o3); }
+  } else { /* mixed: block + low elsewhere */
+    var a=Math.floor(Math.random()*3), b=(a+1+Math.floor(Math.random()*2))%3;
+    var o4=makeObstacle('block',a); o4.position.z=-125; world.add(o4); obstacles.push(o4);
+    var o5=makeObstacle('low',b); o5.position.z=-125; world.add(o5); obstacles.push(o5);
+  }
+}
+function spawnCoins(){
+  var ln=Math.floor(Math.random()*3), n=4+Math.floor(Math.random()*3), arc=Math.random()<.3;
+  for(var i=0;i<n;i++){
+    var c=makeCoin();
+    c.position.set(LANES[ln], arc? 1.15+Math.sin(i/(n-1)*Math.PI)*.85 : 1.05, -125-i*2.6);
+    c.userData={lane:ln,taken:false};
+    world.add(c); coinsArr.push(c);
+  }
+}
+function spawnTurn(){
+  var dir=Math.random()<.5?-1:1;
+  var g=makeTurnGate(dir);
+  g.position.z=-125; world.add(g); turnGate=g; turnInput=0;
+  /* keep the junction itself clear of obstacles and coins */
+  for(var i=obstacles.length-1;i>=0;i--){ if(obstacles[i].position.z<-55){ world.remove(obstacles[i]); obstacles.splice(i,1); } }
+  for(var j=coinsArr.length-1;j>=0;j--){ if(coinsArr[j].position.z<-55){ world.remove(coinsArr[j]); coinsArr.splice(j,1); } }
+}
+/* After a turn swing, fold the world back into the canonical frame: every
+   loose child keeps the exact spot the swing left it in (position rotated by
+   the same angle, yaw adjusted), the track / ground / rails stay canonical,
+   and world.rotation resets to 0 — so the runner keeps racing down the NEW
+   road with the camera behind them, instead of the world sliding sideways
+   for the rest of the run. Spent obstacles / coins are marked inert. */
+function rebaseWorld(phi){
+  if(!phi) return;
+  var c=Math.cos(phi), s=Math.sin(phi);
+  var kids=world.children.slice();
+  for(var i=0;i<kids.length;i++){
+    var ch=kids[i];
+    if(ch===track||ch===ground||ch===rings||frameParts.indexOf(ch)>=0||nodes.indexOf(ch)>=0) continue;
+    var x=ch.position.x, z=ch.position.z;
+    ch.position.x=x*c+z*s; ch.position.z=-x*s+z*c;
+    ch.rotation.y+=phi;
+    if(ch.userData){
+      if(ch.userData.hit!==undefined) ch.userData.hit=true;
+      if(ch.userData.taken!==undefined) ch.userData.taken=true;
+    }
+  }
+  world.rotation.y=0;
+}
+function updateTurn(dt){
+  /* mid-swing: the gate stays frozen at the junction and the world arcs
+     90° around the centred runner on a gentle cosine ease (slow in, slow
+     out — no snap, no tight whip). Nothing else moves the runner, the
+     camera or the banner during the swing, and the score — updated in the
+     main loop before this runs — keeps counting the whole way through. */
+  if(turnAnim){
+    turnAnim.t+=dt/TURN_DUR;
+    var p=Math.min(1,turnAnim.t);
+    var e=.5-.5*Math.cos(Math.PI*p);
+    world.rotation.y=turnAnim.from+(turnAnim.to-turnAnim.from)*e;
+    if(p>=1){
+      var phi=turnAnim.to-turnAnim.from;
+      turnAnim=null;
+      rebaseWorld(phi);
+      world.rotation.y=0;
+      /* junction left behind: a clean new straight road lies ahead */
+      if(turnGate){ world.remove(turnGate); turnGate=null; }
+    }
+    return;
+  }
+  turnLeanSm=0; turnYaw=0; turnRoll=0;
+  if(!turnGate) return;
+  turnGate.position.z+=speed*dt;
+  var ud=turnGate.userData;
+  if(!ud.resolved){
+    if(turnGate.position.z>-58){
+      if(!ud.warned){ ud.warned=true; showTurnWarn(ud.dir); }
+      warnBlipT-=dt; if(warnBlipT<=0){ blip(880,.08,'square',.07); warnBlipT=.45; }
+    }
+    if(turnGate.position.z>=-.5){
+      if(turnInput===ud.dir){
+        ud.resolved=true;
+        hideTurnWarn(); /* the banner clears the instant the turn starts */
+        centreForTurn();
+        /* nothing on the old road may hit or be collected mid-swing */
+        for(var i=0;i<obstacles.length;i++) obstacles[i].userData.hit=true;
+        for(var j=0;j<coinsArr.length;j++) coinsArr[j].userData.taken=true;
+        turnAnim={t:0,from:0,to:ud.dir*Math.PI/2,dir:ud.dir};
+        blip(1046,.15,'square',.1);
+        nextTurnAt=dist+400+Math.random()*180;
+      } else {
+        gameOver(CHARS[selected].name+' missed the '+(ud.dir<0?'left':'right')+' turn and ran off the track after '+Math.floor(dist)+' m!');
+        return;
+      }
+    }
+  }
+  if(turnGate&&turnGate.position.z>16){ world.remove(turnGate); turnGate=null; }
+}
+
+/* ================= INPUT ================= */
+document.addEventListener('keydown',function(e){
+  var k=e.key;
+  if(k==='ArrowLeft'||k==='a'||k==='A'){ moveLeft(); e.preventDefault(); }
+  else if(k==='ArrowRight'||k==='d'||k==='D'){ moveRight(); e.preventDefault(); }
+  else if(k==='ArrowUp'||k==='w'||k==='W'||k===' '){ if(state==='playing'){doJump();} else if(state==='menu'){startRun();} e.preventDefault(); }
+  else if(k==='ArrowDown'||k==='s'||k==='S'){ doSlide(); e.preventDefault(); }
+  else if(k==='p'||k==='P'||k==='Escape'){ togglePause(); }
+  else if(k==='Enter'){ if(state==='menu'||state==='over') startRun(); }
+});
+function bindBtn(id,fn){
+  var el=document.getElementById(id);
+  el.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); fn(); });
+  el.addEventListener('click',function(e){ e.stopPropagation(); });
+}
+bindBtn('btnLeft',moveLeft); bindBtn('btnRight',moveRight);
+bindBtn('btnJump',doJump); bindBtn('btnSlide',doSlide);
+document.getElementById('startBtn').addEventListener('click',startRun);
+document.getElementById('againBtn').addEventListener('click',startRun);
+document.getElementById('changeBtn').addEventListener('click',toMenu);
+document.getElementById('quitBtn').addEventListener('click',toMenu);
+document.getElementById('resumeBtn').addEventListener('click',togglePause);
+document.getElementById('pauseBtn').addEventListener('click',function(e){ e.stopPropagation(); togglePause(); });
+document.getElementById('musicBtn').addEventListener('click',function(e){ e.stopPropagation(); audio(); setMusicOn(!musicOn); });
+document.getElementById('musicBtn2').addEventListener('click',function(e){ e.stopPropagation(); audio(); setMusicOn(!musicOn); });
+/* swipe on canvas */
+var tsX=0,tsY=0,tsT=0;
+renderer.domElement.addEventListener('touchstart',function(e){ var t=e.changedTouches[0]; tsX=t.clientX; tsY=t.clientY; tsT=Date.now(); },{passive:true});
+renderer.domElement.addEventListener('touchend',function(e){
+  var t=e.changedTouches[0], dx=t.clientX-tsX, dy=t.clientY-tsY;
+  if(Date.now()-tsT>600) return;
+  if(Math.abs(dx)<24&&Math.abs(dy)<24){ if(state==='playing') doJump(); return; }
+  if(Math.abs(dx)>Math.abs(dy)){ dx>0?moveRight():moveLeft(); }
+  else { dy<0?doJump():doSlide(); }
+},{passive:true});
+renderer.domElement.addEventListener('touchmove',function(e){ e.preventDefault(); },{passive:false});
+
+/* ================= MAIN LOOP ================= */
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=0, ok=true;
+  try{
+    dt=Math.min(clock.getDelta(),.05);
+    var t=clock.elapsedTime; animT+=dt;
+    var running=(state==='playing');
+    var worldSpeed=running? speed : (state==='menu'? 5 : 0);
+    /* scenery motion */
+    if(worldSpeed>0){
+      trackTex.offset.y-=worldSpeed*dt/28.9;
+      dashes.forEach(function(dm){ dm.position.z+=worldSpeed*dt; if(dm.position.z>12){ dm.position.z-=234; dm.position.x=dm.userData.x0; dm.rotation.y=0; } });
+      blocks.forEach(function(b){ b.position.z+=worldSpeed*dt; if(b.position.z>16){ b.position.z-=242; var ns=Math.random()<.5?-1:1; b.position.x=ns*(8.5+Math.random()*6); var bk=ZONES[zoneIdxAt(dist-b.position.z)].prop; if(bk!==b.userData.kind) rebuildBlock(b,bk,Math.floor(Math.random()*6)); b.rotation.y=b.userData.face? (ns<0? Math.PI/2 : -Math.PI/2) : Math.random()*Math.PI*2; } });
+      puddles.forEach(function(p){ p.position.z+=worldSpeed*dt; if(p.position.z>12){ p.position.z-=240; p.position.x=(Math.random()-.5)*7.6; } });
+      scatter.forEach(function(m){ m.position.z+=worldSpeed*dt; if(m.position.z>14){ m.position.z-=252; m.position.x=m.userData.side*(4.95+Math.random()*1.7); m.rotation.y=Math.random()*Math.PI*2; scatterKindFor(m,ZONES[zoneIdxAt(dist-m.position.z)].prop); } });
+      fallTex.offset.y-=dt*.85;
+      clouds.forEach(function(cs){ cs.position.x+=cs.userData.v*dt; if(cs.position.x>90) cs.position.x=-90; });
+      if(weather.visible){
+        var wFall=weatherMode==='rain'? 26 : weatherMode==='snow'? 2.2 : weatherMode==='dust'? .7 : 1.1;
+        var wDrift=weatherMode==='dust'? 3.2 : weatherMode==='snow'? Math.sin(t*1.3)*1.4 : 0;
+        for(var wix=0;wix<weatherCount;wix++){
+          weatherPos[wix*3+1]-=wFall*dt*(0.7+((wix*7)%10)/14);
+          weatherPos[wix*3]+=wDrift*dt; weatherPos[wix*3+2]+=worldSpeed*dt;
+          if(weatherPos[wix*3+1]<0||weatherPos[wix*3+2]>12){ weatherPos[wix*3]=(Math.random()-.5)*44; weatherPos[wix*3+1]=10+Math.random()*6; weatherPos[wix*3+2]=-40-Math.random()*90; }
+        }
+        weatherGeo.attributes.position.needsUpdate=true;
+      }
+      arches.forEach(function(a){ a.position.z+=worldSpeed*dt; if(a.position.z>16){ a.position.z-=230; a.position.x=0; a.rotation.y=0; } });
+      banners.forEach(function(b){ b.position.z+=worldSpeed*dt; if(b.position.z>14){ b.position.z-=240; b.position.x=b.userData.side*4.9; b.rotation.y=0; } });
+      lamps.forEach(function(l){ l.position.z+=worldSpeed*dt; if(l.position.z>14){ l.position.z-=252; l.position.x=l.userData.side*4.85; l.rotation.y=0; } });
+      for(var spx=0;spx<sparkCount;spx++){ sparkPos[spx*3+2]+=worldSpeed*dt; sparkPos[spx*3+1]-=dt*sparkVel[spx]*.4; if(sparkPos[spx*3+2]>12||sparkPos[spx*3+1]<0){ sparkPos[spx*3]=(Math.random()-.5)*36; sparkPos[spx*3+1]=6+Math.random()*7; sparkPos[spx*3+2]=-120+Math.random()*20; } }
+      sparkGeo.attributes.position.needsUpdate=true;
+      for(var tix=0;tix<trailCount;tix++){ if(trailLife[tix]>0){ trailLife[tix]-=dt*1.6; trailPos[tix*3+2]+=dt*7; trailPos[tix*3+1]+=dt*.5; if(trailLife[tix]<=0) trailPos[tix*3+1]=-10; } }
+      trailGeo.attributes.position.needsUpdate=true;
+      if(rings.visible){ rings.children.forEach(function(r){ r.position.z+=worldSpeed*dt; if(r.position.z>14) r.position.z-=132; r.visible=ZONES[zoneIdxAt(dist-r.position.z)].prop==='tunnel'; }); }
+    }
+    updateZoneFx(dt);
+    updateZoneBlend();
+    nodes.forEach(function(n,i){ n.rotation.y+=dt*1.4; n.rotation.x+=dt*.7; n.position.y+=Math.sin(t*1.6+i)*dt*.35; });
+    /* player run animation — true 3D run cycle: thighs swing opposite each
+       other around the hip, knees bend as each leg comes through, shins
+       trail, arms pump against the legs with bent elbows, torso leans in
+       and counter-rotates, hips bob twice per stride, coat tails flutter */
+    if(player){
+      var targetX=LANES[lane];
+      /* eased lane glide: ease-in-out cubic over LANE_DUR from wherever the
+         runner currently is — fluid start, fluid settle, never a snap; a
+         second input mid-glide simply re-anchors the glide from here */
+      if(laneAnimT<1){
+        laneAnimT=Math.min(1,laneAnimT+dt/LANE_DUR);
+        var le=laneAnimT<.5 ? 4*laneAnimT*laneAnimT*laneAnimT : 1-Math.pow(-2*laneAnimT+2,3)/2;
+        laneX=laneFromX+(targetX-laneFromX)*le;
+      } else laneX=targetX;
+      var laneVelRaw=dt>0.0001 ? (laneX-prevLaneX)/dt : 0; prevLaneX=laneX;
+      laneVelSm+=(laneVelRaw-laneVelSm)*Math.min(1,dt*11);
+      if(Math.abs(laneVelSm)<.002) laneVelSm=0;
+      var leanSm=Math.max(-1,Math.min(1,laneVelSm/9));
+      if(state!=='paused'){
+        if(jumping){
+          vy-=26*dt; py+=vy*dt;
+          if(py<=0){ py=0; vy=0; jumping=false; }
+        }
+        /* the slide clock only runs while the runner is on the ground: a
+           slide pressed mid-jump fast-falls first, then gets its full
+           duration once the feet land — it can no longer burn out in the
+           air and expire the instant the runner touches down in front of
+           the gate, and pausing mid-slide no longer drains it either */
+        if(slideT>0&&!jumping) slideT-=dt;
+      }
+      /* slideAmt chases the slide state — fast in, slightly slower out —
+         so the pose eases into and out of the slide instead of popping */
+      var slideGoal=slideT>0?1:0;
+      slideAmt+=(slideGoal-slideAmt)*Math.min(1,dt*(slideGoal>slideAmt?16:11));
+      if(Math.abs(slideGoal-slideAmt)<.01) slideAmt=slideGoal;
+      player.position.x=laneX; player.position.y=py;
+      player.rotation.z=-leanSm*.15;
+      player.rotation.y=0; /* the runner faces forward through a turn — the world arcs around them, the body never yaws or slides diagonally */
+      var sliding=slideAmt>.5;
+      runPhase+=dt*(running? (6.4+speed*.38) : 2.2);
+      var ph=runPhase, s=Math.sin(ph);
+      var amp=running? Math.min(1,.55+speed/44) : .16;
+      if(parts.ready){
+        var bob=Math.abs(Math.cos(ph))*(running? .055 : .012);
+        /* footstep sparks while running on the ground */
+        if(running&&!jumping&&!sliding){
+          for(var fe=0;fe<2;fe++){
+            trailPos[trailIdx*3]=laneX+(Math.random()-.5)*.35; trailPos[trailIdx*3+1]=.06; trailPos[trailIdx*3+2]=.35+Math.random()*.3;
+            trailLife[trailIdx]=1; trailIdx=(trailIdx+1)%trailCount;
+          }
+        }
+        if(jumping){
+          /* tucked-leg jump: front knee up and folded, back leg trailing,
+             arms thrown up — the artwork pieces hinge at hip / knee / shoulder */
+          parts.hips.position.y=parts.hipsBaseY;
+          parts.hips.rotation.set(0,0,0);
+          parts.torso.rotation.set(-.10,0,0);
+          parts.head.rotation.set(-.04,0,0);
+          parts.thighL.rotation.set(.95,0,.03);
+          parts.thighR.rotation.set(-.50,0,-.03);
+          parts.shinL.rotation.set(-1.15,0,0);
+          parts.shinR.rotation.set(-.85,0,0);
+          parts.armL.rotation.set(2.45,0,.35);
+          parts.armR.rotation.set(2.15,0,-.35);
+          parts.foreL.rotation.set(.35,0,0);
+          parts.foreR.rotation.set(.45,0,0);
+          parts.rig.position.y=0; parts.rig.rotation.set(0,0,0);
+        } else {
+          /* natural run cycle: rotation.x + swings a hanging piece forward
+             (away from camera); the knee flexes with rotation.x - as the
+             leg comes through, exactly like a real stride */
+          parts.hips.position.y=parts.hipsBaseY+bob;
+          parts.hips.rotation.x=0;
+          parts.hips.rotation.z=.05*s;
+          parts.hips.rotation.y=-.05*s;
+          parts.torso.rotation.x=-.16-.025*Math.sin(ph*2); /* lean into the run */
+          parts.torso.rotation.z=.045*s;
+          parts.torso.rotation.y=.09*s; /* counter-rotation against the hips */
+          parts.head.rotation.x=.07; parts.head.rotation.y=-.05*s; parts.head.rotation.z=-.03*s;
+          parts.thighL.rotation.x=s*.98*amp;
+          parts.thighR.rotation.x=-s*.98*amp;
+          parts.shinL.rotation.x=-(.10+1.02*Math.pow(Math.max(0,Math.sin(ph-.85)),1.3))*amp-.04;
+          parts.shinR.rotation.x=-(.10+1.02*Math.pow(Math.max(0,Math.sin(ph-.85+Math.PI)),1.3))*amp-.04;
+          parts.thighL.rotation.z=.025; parts.thighR.rotation.z=-.025;
+          parts.thighL.rotation.y=.06*s; parts.thighR.rotation.y=-.06*s;
+          /* arms pump against the same-side leg, elbows held bent */
+          parts.armL.rotation.x=-s*.88*amp;
+          parts.armR.rotation.x=s*.88*amp;
+          parts.foreL.rotation.x=.78+.34*Math.max(0,s)*amp;
+          parts.foreR.rotation.x=.78+.34*Math.max(0,-s)*amp;
+          parts.armL.rotation.z=.09+.025*Math.sin(ph*2);
+          parts.armR.rotation.z=-.09-.025*Math.sin(ph*2);
+          parts.armL.rotation.y=.05*s; parts.armR.rotation.y=-.05*s;
+          parts.rig.position.y=0; parts.rig.rotation.x=0;
+          parts.rig.rotation.z=-leanSm*.09;
+          parts.rig.rotation.y=-leanSm*.3;
+        }
+        /* low slide, blended over the pose underneath (run cycle or tucked
+           jump) by slideAmt: hips drop by this runner's own slideDrop — so
+           the shoes skim the track instead of hovering above it or sinking
+           through it — back leans away, legs shoot forward, arms trail
+           behind, and because every joint is lerped the body eases in and
+           out of the slide with no snap at either end */
+        if(slideAmt>0){
+          var sk=slideAmt;
+          parts.hips.position.y+=(parts.hipsBaseY-(parts.slideDrop||.34)-parts.hips.position.y)*sk;
+          lerpRot(parts.hips,0,0,0,sk);
+          lerpRot(parts.torso,.42,0,0,sk);
+          lerpRot(parts.head,.34,0,0,sk);
+          lerpRot(parts.thighL,1.32,0,.02,sk);
+          lerpRot(parts.thighR,1.12,0,-.02,sk);
+          lerpRot(parts.shinL,-.10,0,0,sk);
+          lerpRot(parts.shinR,-.22,0,0,sk);
+          lerpRot(parts.armL,-.75,0,.30,sk);
+          lerpRot(parts.armR,-.75,0,-.30,sk);
+          parts.foreL.rotation.x+=(.30-parts.foreL.rotation.x)*sk;
+          parts.foreR.rotation.x+=(.30-parts.foreR.rotation.x)*sk;
+          parts.rig.position.y+=(-.10-parts.rig.position.y)*sk;
+          lerpRot(parts.rig,.10,0,0,sk);
+        }
+        /* no cornering bank: the body stays upright and centred through a
+           junction turn, running forward the whole way */
+        if(parts.coat){ parts.coat.rotation.x=.16+Math.sin(ph*2)*.06+slideAmt*.25; parts.coat.rotation.z=.03*s; }
+        if(parts.bowGlow) parts.bowGlow.material.opacity=.22+.10*Math.sin(t*6);
+        if(playerGlow){ playerGlow.position.x=laneX; playerGlow.position.y=1.5+py; }
+      }
+      if(shadowBlob){
+        shadowBlob.position.x=laneX;
+        var shs=Math.max(.45,1-py*.15); shadowBlob.scale.set(shs,shs,1);
+        shadowBlob.material.opacity=.42*Math.max(.35,1-py*.16);
+      }
+      /* camera behind and slightly above the runner, looking down the
+         track ahead like the reference video; it pans toward the target
+         lane and eases into every lane change, so going left / right
+         visibly turns the view */
+      /* camera follow is exponentially damped both ways, and it leads gently
+         with the smoothed lateral velocity — the view drifts into a lane
+         change and settles out of it instead of jerking sideways */
+      camera.position.x+=(laneX*.55-camera.position.x)*(1-Math.exp(-4.6*dt));
+      camera.position.y+=((4.6+py*.32)-camera.position.y)*(1-Math.exp(-6*dt));
+      /* the camera stays level and centred behind the runner at all times —
+         through a junction turn it does not roll, tilt or lead sideways */
+      camera.lookAt(laneX*.62+leanSm*.5,1.55,-10);
+      camera.rotateZ(-leanSm*.055);
+    }
+    if(running){
+      runTime+=dt; dist+=speed*dt;
+      speed=Math.min(40,17+runTime*.32);
+      score=dist+coinsGot*50;
+      updateHud(); /* refresh the HUD right here, before the turn update below, so the score can never sit frozen through a swing */
+      /* themed zones morph gradually as the run goes on — see
+         updateZoneBlend above: scenery, surfaces and light all travel
+         into the next world, there is no swap point any more */
+      /* left / right turns */
+      if(!turnGate&&!turnAnim&&dist>=nextTurnAt) spawnTurn();
+      updateTurn(dt);
+      if(!turnGate){
+        spawnT-=dt; if(spawnT<=0){ spawnPattern(); spawnT=Math.max(.62,(30/Math.max(speed,1))*(0.95+Math.random()*.5)); }
+        coinT-=dt; if(coinT<=0){ spawnCoins(); coinT=1.5+Math.random()*1.8; }
+      }
+      /* obstacles */
+      for(var oi=obstacles.length-1;oi>=0;oi--){
+        var o=obstacles[oi]; o.position.z+=speed*dt;
+        if(o.position.z>11){ world.remove(o); obstacles.splice(oi,1); continue; }
+        if(!o.userData.hit && Math.abs(o.position.z)<.95 && o.userData.lane===lane){
+          var kind=o.userData.kind, hit=false;
+          if(kind==='block') hit=true;
+          else if(kind==='low') hit=(py<.55);
+          else if(kind==='high') hit=(slideT<=0);
+          if(hit){ o.userData.hit=true; gameOver(); }
+        }
+      }
+      /* coins */
+      for(var ci=coinsArr.length-1;ci>=0;ci--){
+        var c=coinsArr[ci]; c.position.z+=speed*dt; c.rotation.y+=dt*4.2;
+        if(c.position.z>11){ world.remove(c); coinsArr.splice(ci,1); continue; }
+        if(!c.userData.taken && Math.abs(c.position.z)<1.05 && c.userData.lane===lane){
+          var dy=Math.abs((py+1.05)-c.position.y);
+          if(dy<1.05){ c.userData.taken=true; world.remove(c); coinsArr.splice(ci,1); coinsGot++; coinSound(); updateHud(); continue; }
+        }
+      }
+      updateHud();
+    } else {
+      coinsArr.forEach(function(c){ c.rotation.y+=dt*2; });
+    }
+  }catch(err){
+    ok=false;
+    errBox.style.display='block'; errBox.textContent='Something hiccuped: '+err.message;
+  } finally {
+    try{ renderer.render(scene,camera); }catch(e2){}
+  }
+}
+resize();
+setTimeout(resize,60); setTimeout(resize,350);
+setScreens();
+animate();
+})();
+</script>
+</body>
+</html>

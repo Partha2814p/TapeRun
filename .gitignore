@@ -1,0 +1,28 @@
+# Secrets — never commit these
+.env
+.env.*
+*.key
+*.pem
+*private-key*
+*seed*
+
+# Dependencies / build output
+node_modules/
+dist/
+build/
+
+# Media that does not belong in the repo
+*.mp4
+*.mov
+*.zip
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
